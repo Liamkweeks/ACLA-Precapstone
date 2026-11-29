@@ -30,51 +30,6 @@ body {
   height: 100vh;
 }
 
-#sidebar {
-  display: flex;
-  flex-direction: column;
-  background: var(--sidebar-bg);
-  padding: 24px 0 16px;
-}
-
-.brand {
-  font-size: 13px;
-  font-weight: 500;
-  margin: 0 16px 40px;
-}
-
-.tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.tab {
-  text-align: left;
-  padding: 8px 16px;
-  margin: 0 6px 0 0;
-  border: none;
-  border-radius: 0 6px 6px 0;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text);
-  cursor: pointer;
-}
-.tab:hover {
-  background: var(--tab-hover);
-}
-.tab.active {
-  background: var(--tab-active);
-  color: white;
-}
-
-.user {
-  margin-top: auto;
-  padding: 0 16px;
-  font-size: 12px;
-}
-
 #content {
   background: var(--content-bg);
   padding: 24px;
