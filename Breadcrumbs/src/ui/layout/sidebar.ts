@@ -16,6 +16,12 @@ export function renderSidebar(el: HTMLElement, active: Route) {
     <h1 class="brand">Breadcrumbs Report Manager</h1>
     <nav class="tabs">
       ${tabs
+        .filter(
+          (tab) =>
+            tab.route !== "approvals" ||
+            currentUser?.role === "manager" ||
+            currentUser?.role === "auditor",
+        )
         .map(
           (t) => `
         <button class="tab ${t.route === active ? "active" : ""}" data-route="${t.route}">

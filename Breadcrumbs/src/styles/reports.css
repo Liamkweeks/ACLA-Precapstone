@@ -2,7 +2,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  justify-items: center;
   height: auto;
+  margin-bottom: 20px;
+}
+
+.search-container {
+  margin-bottom: 20px;
 }
 
 .header-button {
@@ -10,7 +16,7 @@
   color: white;
   font-size: medium;
   font-weight: bolder;
-  border-radius: 20px;
+  border-radius: 16px;
   border-color: #2d2d2d;
   border-width: 1px;
   padding: 10px;
@@ -29,6 +35,9 @@
 
 .report-bar-main {
   display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
   flex-direction: row;
 }
 
@@ -47,5 +56,10 @@
 
 .report-bar-status {
   flex: 1;
-  text-align: center;
+  display: flex;
+  padding: 1px;
+  border-radius: 20px;
+  justify-content: center;
+  align-items: center;
+  height: 24px;
 }
