@@ -7,6 +7,8 @@ import { approvalsView } from "./screens/approvals";
 import { auditLogView } from "./screens/auditLog";
 import { userRolesView } from "./screens/userAndReports";
 
+import { currentUser } from "../utils/userDetails";
+
 export type Route =
   | "login"
   | "reports"
@@ -26,21 +28,48 @@ const screens: Record<Route, (root: HTMLElement) => void> = {
   user_roles: userRolesView,
 };
 
-export function navigate(route: Route) {
-  const app = document.getElementById('app')!;
+let signedIn: boolean | undefined;
 
-  if (route === 'login') {
-  app.className = 'login-layout';
-  app.innerHTML = '';
-  screens.login(app);
-  return;
+export function setSignedIn(loggedIn: boolean) {
+  if (signedIn === loggedIn) return;
+
+  signedIn = loggedIn;
+  navigate(loggedIn ? "reports" : "login");
 }
 
-  app.className = 'app-layout';
+export function navigate(route: Route) {
+  //Direct user to login if not signed in.
+  if (!signedIn) route = "login";
+
+  //logic for redirecting users if they try to load pages they are not authorized for
+  const role = currentUser?.role;
+
+  if (!signedIn) {
+    route = "login";
+  } else if (route === "new_request" && role !== "manager") {
+    route = role === "employee" ? "requests" : "reports";
+  } else if (
+    (route === "audit_log" || route === "approvals") &&
+    role !== "manager" &&
+    role !== "auditor"
+  ) {
+    route = "requests";
+  }
+
+  const app = document.getElementById("app")!;
+
+  if (route === "login") {
+    app.className = "login-layout";
+    app.innerHTML = "";
+    screens.login(app);
+    return;
+  }
+
+  app.className = "app-layout";
   app.innerHTML = `<aside id="sidebar"></aside><main id="content"></main>`;
 
-  const activeTab: Route = route === 'new_request' ? 'reports' : route;
-  renderSidebar(app.querySelector('#sidebar')!, activeTab);
+  const activeTab: Route = route === "new_request" ? "reports" : route;
+  renderSidebar(app.querySelector("#sidebar")!, activeTab);
 
-  screens[route](app.querySelector('#content')!);
+  screens[route](app.querySelector("#content")!);
 }
