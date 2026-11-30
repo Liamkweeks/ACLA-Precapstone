@@ -1,6 +1,6 @@
 import "../../styles/requests.css";
 import ReportCard from "../components/ReportCard";
-import { currentUser } from "../../utils/userDetails";
+import { currentUser, loadUserDetails } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 
 interface ReportRequest {
@@ -20,7 +20,7 @@ export async function requestsView(root: HTMLElement) {
   let selectedId: string | null = null;
   let chosenFile: File | null = null;
 
-  root.innerHTML = `
+  root.innerHTML = /*html*/ `
     <h2>Requests</h2>
     <div class="requests-layout">
       <div class="requests-list-section">
@@ -58,7 +58,7 @@ export async function requestsView(root: HTMLElement) {
 
     list.innerHTML = requests
       .map(
-        (r) => `
+        (r) => /*html*/ `
       <button class="request-card-btn ${r.id === selectedId ? "selected" : ""} ${r.submitted ? "submitted" : ""}" data-id="${escapeHtml(r.id)}">
         ${ReportCard(
           escapeHtml(r.reportType),
@@ -84,8 +84,9 @@ export async function requestsView(root: HTMLElement) {
       });
   }
 
-  function renderForm() {
+  async function renderForm() {
     const request = requests.find((r) => r.id === selectedId);
+    let requestedByName: string;
 
     if (!request) {
       card.innerHTML = `<p class="empty-text">Select a request to submit a report.</p>`;
@@ -93,19 +94,27 @@ export async function requestsView(root: HTMLElement) {
     }
 
     if (request.submitted) {
-      card.innerHTML = `
+      card.innerHTML = /*html*/ `
         <h2>Report Submission</h2>
         <p class="empty-text">${escapeHtml(request.reportType)} has been submitted and is waiting for approval.</p>
       `;
       return;
     }
 
-    card.innerHTML = `
+    try {
+      const { profile, role } = await loadUserDetails(request.requestedBy);
+      requestedByName = `${profile.first_name} ${profile.last_name}`;
+    } catch (error) {
+      requestedByName = request.requestedBy;
+      console.error("Could not load user details", error);
+    }
+
+    card.innerHTML = /*html*/ `
       <form id="submit-form" novalidate>
         <h2>Report Submission</h2>
         <div class="review-info-section">
           <span class="review-info-text">Report: ${escapeHtml(request.reportType)}</span>
-          <span class="review-info-text">Requested by: ${escapeHtml(request.requestedBy)}</span>
+          <span class="review-info-text">Requested by: ${escapeHtml(requestedByName)}</span>
           <span class="review-info-text">Due by: ${formatDate(request.dueDate)}</span>
         </div>
 
@@ -212,7 +221,7 @@ export async function requestsView(root: HTMLElement) {
       chosenFile = file;
       error.hidden = true;
 
-      selectedFile.innerHTML = `
+      selectedFile.innerHTML = /*html*/ `
         <div class="review-info-file">
           <div class="review-file-details">
             <span>${escapeHtml(file.name)}</span>
