@@ -7,6 +7,8 @@ import { approvalsView } from "./screens/approvals";
 import { auditLogView } from "./screens/auditLog";
 import { userRolesView } from "./screens/userAndReports";
 
+import { currentUser } from "../utils/userDetails";
+
 export type Route =
   | "login"
   | "reports"
@@ -38,6 +40,21 @@ export function setSignedIn(loggedIn: boolean) {
 export function navigate(route: Route) {
   //Direct user to login if not signed in.
   if (!signedIn) route = "login";
+
+  //logic for redirecting users if they try to load pages they are not authorized for
+  const role = currentUser?.role;
+
+  if (!signedIn) {
+    route = "login";
+  } else if (route === "new_request" && role !== "manager") {
+    route = role === "employee" ? "requests" : "reports";
+  } else if (
+    (route === "audit_log" || route === "approvals") &&
+    role !== "manager" &&
+    role !== "auditor"
+  ) {
+    route = "requests";
+  }
 
   const app = document.getElementById("app")!;
 

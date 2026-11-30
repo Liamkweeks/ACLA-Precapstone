@@ -1,27 +1,127 @@
 import "../../styles/newRequest.css";
+import { currentUser } from "../../utils/userDetails";
+import { supabase } from "../../utils/supabase";
+
+import { loadManagedEmployees } from "../../utils/employees";
+import { navigate } from "../router";
 
 export function newRequestView(root: HTMLElement) {
   root.innerHTML = `
 <div class="new-request-page">
-<h1 class="request-form-title">New Request</h1>
   <div class="new-request-card">
-   <form class="request-form" >
-      
-      
-      <label for="submitter-email">Target Email</label>
-      <input class="input-box" id="submitter-email" type="email" placeholder="www.placeholder@email.com" />
+    <button class="request-back-button" id="back-to-reports" type="button">← Back to Reports</button>
+    <h1 class="request-form-title">New Request</h1>
 
-      <label for="request-description">Request Description</label>
-      <input class="input-box" id="request-description" type="text" placeholder="Describe this request." />
+    <form class="request-form">
+      <label>
+        Request title
+        <input class="input-box" id="request-title" type="text" required />
+      </label>
 
-      <label for="tags">Tags</label>
-      <input class="input-box" id="tags" type="text" placeholder="temporary tags field - this will change when wired up?"/>
-      
-      <p class="no-submitter-email-error" id="no-submitter-email-error" hidden></p>
+      <label>
+        Description
+        <textarea class="input-box" id="request-description" rows="4"
+          placeholder="What needs to happen?"></textarea>
+      </label>
 
-      <button class="input-box" type="submit">Submit Request</button>
+      <label>
+        Assigned employee
+        <select class="input-box" id="assigned-employee" required>
+  <option value="">Select an employee</option>
+</select>
+      </label>
+
+      <label>
+        Tags
+        <input class="input-box" id="tags" type="text"
+          placeholder="e.g. Facilities" />
+      </label>
+
+     <p id="request-feedback" role="status" hidden></p>      
+    <button class="btn-dark" type="submit">Submit request</button>
     </form>
-    </div>
-  </div>`;
+  </div>
+</div>
+`;
+
+  root
+    .querySelector("#back-to-reports")!
+    .addEventListener("click", () => navigate("reports"));
+
+  const form = root.querySelector<HTMLFormElement>(".request-form")!;
+  const employeeSelect =
+    form.querySelector<HTMLSelectElement>("#assigned-employee")!;
+  const feedback =
+    form.querySelector<HTMLParagraphElement>("#request-feedback")!;
+  const submit = form.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )!;
+
+  function showFeedback(message: string) {
+    feedback.textContent = message;
+    feedback.hidden = false;
+  }
+
+  async function populateEmployeeSelect() {
+    const { data, error } = await loadManagedEmployees(currentUser!.id);
+
+    if (error) {
+      showFeedback(error.message);
+      return;
+    }
+
+    for (const { user_id, first_name, last_name } of data) {
+      const name = [first_name, last_name].filter(Boolean).join(" ");
+      employeeSelect.add(new Option(name || user_id, user_id));
+    }
+
+    if (data.length === 0) {
+      showFeedback("No employees are assigned to you.");
+    }
+  }
+
+  void populateEmployeeSelect();
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    //to stop another submit if it is already in progress
+    if (submit.disabled) return;
+
+    const title = form
+      .querySelector<HTMLInputElement>("#request-title")!
+      .value.trim();
+    const description = form
+      .querySelector<HTMLTextAreaElement>("#request-description")!
+      .value.trim();
+    const tags = form.querySelector<HTMLInputElement>("#tags")!.value.trim();
+
+    if (!title || !employeeSelect.value) {
+      showFeedback("Enter a title and select an employee.");
+      return;
+    }
+
+    submit.disabled = true;
+    feedback.hidden = true;
+
+    try {
+      const { error } = await supabase.from("request").insert({
+        report_title: title,
+        assigned_to: employeeSelect.value,
+        instructions: description || null,
+        tags: tags || null,
+      });
+
+      if (error) {
+        showFeedback(error.message);
+        return;
+      }
+
+      form.reset();
+      showFeedback("Request sent.");
+    } catch {
+      showFeedback("Could not send request.");
+    } finally {
+      submit.disabled = false;
+    }
+  });
 }
-//tags need to be wired up, how do we handle autofilled/autocompleted tag selection?
