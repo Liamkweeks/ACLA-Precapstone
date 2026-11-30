@@ -4,7 +4,7 @@
   --tab-active: #6e6e6e;
   --tab-hover: #c4c4c4;
   --text: #222;
-  --login-card: #c9c9c9;
+
   --input-bg: #eeeeee;
   --dark: #4a4a4a;
   --card-bg-dark-grey: #989898;
@@ -30,51 +30,6 @@ body {
   height: 100vh;
 }
 
-#sidebar {
-  display: flex;
-  flex-direction: column;
-  background: var(--sidebar-bg);
-  padding: 24px 0 16px;
-}
-
-.brand {
-  font-size: 13px;
-  font-weight: 500;
-  margin: 0 16px 40px;
-}
-
-.tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.tab {
-  text-align: left;
-  padding: 8px 16px;
-  margin: 0 6px 0 0;
-  border: none;
-  border-radius: 0 6px 6px 0;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text);
-  cursor: pointer;
-}
-.tab:hover {
-  background: var(--tab-hover);
-}
-.tab.active {
-  background: var(--tab-active);
-  color: white;
-}
-
-.user {
-  margin-top: auto;
-  padding: 0 16px;
-  font-size: 12px;
-}
-
 #content {
   background: var(--content-bg);
   padding: 24px;
@@ -84,6 +39,14 @@ body {
 #content h2 {
   font-size: 15px;
   margin: 0 0 16px;
+}
+
+.input-box {
+  background-color: inherit;
+  border-radius: 5px;
+  border: 2px solid var(--dark);
+  color: inherit;
+  text-overflow: ellipsis;
 }
 
 /* login */
@@ -97,7 +60,7 @@ body {
 .login-card {
   width: 340px;
   padding: 32px 28px;
-  background: var(--login-card);
+  background: var(--card-bg);
   border-radius: 8px;
   display: flex;
   flex-direction: column;

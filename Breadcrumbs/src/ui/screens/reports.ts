@@ -45,9 +45,9 @@ export function reportsView(root: HTMLElement) {
     </div>
     <div class="search-container">
       <label for="report-search">Search:</label>
-      <input type="text" id="report-search" name="report-search">
+      <input type="text" class="input-box" id="report-search" name="report-search">
       <label for="report-sort">Sort:</label>
-      <select name="report-sort" id="report-sort">
+      <select name="report-sort" class="input-box" id="report-sort">
         <option value="newest">Newest</option>
         <option value="oldest">Oldest</option>
         <option value="status">Status</option>

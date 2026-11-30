@@ -26,21 +26,33 @@ const screens: Record<Route, (root: HTMLElement) => void> = {
   user_roles: userRolesView,
 };
 
-export function navigate(route: Route) {
-  const app = document.getElementById('app')!;
+let signedIn: boolean | undefined;
 
-  if (route === 'login') {
-  app.className = 'login-layout';
-  app.innerHTML = '';
-  screens.login(app);
-  return;
+export function setSignedIn(loggedIn: boolean) {
+  if (signedIn === loggedIn) return;
+
+  signedIn = loggedIn;
+  navigate(loggedIn ? "reports" : "login");
 }
 
-  app.className = 'app-layout';
+export function navigate(route: Route) {
+  //Direct user to login if not signed in.
+  if (!signedIn) route = "login";
+
+  const app = document.getElementById("app")!;
+
+  if (route === "login") {
+    app.className = "login-layout";
+    app.innerHTML = "";
+    screens.login(app);
+    return;
+  }
+
+  app.className = "app-layout";
   app.innerHTML = `<aside id="sidebar"></aside><main id="content"></main>`;
 
-  const activeTab: Route = route === 'new_request' ? 'reports' : route;
-  renderSidebar(app.querySelector('#sidebar')!, activeTab);
+  const activeTab: Route = route === "new_request" ? "reports" : route;
+  renderSidebar(app.querySelector("#sidebar")!, activeTab);
 
-  screens[route](app.querySelector('#content')!);
+  screens[route](app.querySelector("#content")!);
 }
