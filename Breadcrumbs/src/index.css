@@ -49,6 +49,12 @@ body {
   text-overflow: ellipsis;
 }
 
+.input-box:focus {
+  outline: 0px;
+
+  outline-offset: 0px;
+}
+
 /* login */
 .login-layout {
   display: grid;

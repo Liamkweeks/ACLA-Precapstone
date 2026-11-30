@@ -1,4 +1,11 @@
-export type ReportStatus = "Approved" | "Pending" | "Rejected";
+export type ReportStatus = 'Approved' | 'Pending' | 'Rejected';
+
+export function formatReportDate(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
+}
 
 export default function ReportBar(
   title: string,
@@ -6,43 +13,25 @@ export default function ReportBar(
   date: Date,
   submitter: string,
   approver: string,
-): string {
-  const formattedDate = date.toLocaleDateString("en-US", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  });
-  let statusColor: string;
-  switch (status) {
-    case "Approved":
-      statusColor = "#dcfce7";
-      break;
-
-    case "Pending":
-      statusColor = "#fcf9dc";
-      break;
-
-    case "Rejected":
-      statusColor = "#fcdddc";
-      break;
+): HTMLTableRowElement {
+  const row = document.createElement('tr');
+  row.className = 'reports-row';
+  for (const value of [title, submitter, approver]) {
+    const cell = row.insertCell();
+    cell.className = 'reports-cell';
+    cell.textContent = value;
   }
 
-  return /*html*/ `
-  <hr color="#2d2d2d" size="2px">
-  <div class="report-bar-main">
-    <p class="report-bar-text-l">${title}</p>
-    <p class="report-bar-text-l">${submitter}</p>
-    <p class="report-bar-text-l">${approver}</p>
-    <p class="report-bar-text-s">${formattedDate}</p>
-    <div class="report-bar-status" style="background-color:${statusColor};">
-      <p>${status}</p>
-    </div>
-  </div>
-  `;
-  /*
-    global styling notes:
-    report-bar-main should flex horizontally.
-    report-bar-text-l and report-bar-text-s should be left aligned.
-    report-bar-text-l, report-bar-text-s, and report-bar-status
-    should have flex proportions based on the figma design.
-  */
+  const dateCell = row.insertCell();
+  dateCell.className = 'reports-cell reports-date-column';
+  dateCell.textContent = formatReportDate(date);
+
+  const badge = document.createElement('span');
+  badge.className = `reports-status reports-status-${status.toLowerCase()}`;
+  badge.textContent = status;
+  const statusCell = row.insertCell();
+  statusCell.className = 'reports-cell';
+  statusCell.append(badge);
+
+  return row;
 }
