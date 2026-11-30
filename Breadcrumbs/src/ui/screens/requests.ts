@@ -247,7 +247,7 @@ export async function requestsView(root: HTMLElement) {
 }
 
 // stops text from the database being read as html
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
