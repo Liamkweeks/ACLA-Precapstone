@@ -194,3 +194,19 @@
 #approve-button:hover {
   opacity: 0.9;
 }
+
+.approvals-layout .form-error {
+  color: #b3261e;
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+
+.approvals-layout textarea.text-input-box {
+  color: var(--text);
+}
+
+#approve-button:disabled,
+#reject-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

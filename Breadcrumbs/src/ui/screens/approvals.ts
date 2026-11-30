@@ -6,6 +6,8 @@ import { currentUser } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 import "../../styles/approvals.css";
 
+type ReviewDecision = Exclude<ReportStatus, "Pending">;
+
 interface PersonName {
   first_name: string | null;
   last_name: string | null;
@@ -74,8 +76,12 @@ export async function approvalsView(root: HTMLElement) {
   const reviewedList = root.querySelector<HTMLDivElement>("#reviewed-list")!;
   const card = root.querySelector<HTMLDivElement>("#report-review-card")!;
 
-  try {
+  async function loadApprovals() {
     ({ pending, reviewed } = await getApprovals(currentUser!.id));
+  }
+
+  try {
+    await loadApprovals();
     selectedId = (pending[0] ?? reviewed[0])?.id ?? null;
   } catch (err) {
     console.error("Failed to load approvals:", err);
@@ -170,11 +176,11 @@ export async function approvalsView(root: HTMLElement) {
       <h2>Additional Notes</h2>
       <div class="text-input-box">${item.notes ? escapeHtml(item.notes) : "No additional notes."}</div>
 
+      <h2>Reviewer Notes</h2>
       ${
         isReviewed
-          ? `<h2>Reviewer Notes</h2>
-      <div class="text-input-box">${item.reviewerNotes ? escapeHtml(item.reviewerNotes) : "No reviewer notes."}</div>`
-          : ""
+          ? `<div class="text-input-box">${item.reviewerNotes ? escapeHtml(item.reviewerNotes) : "No reviewer notes."}</div>`
+          : `<textarea id="reviewer-notes" class="text-input-box" rows="3" placeholder="Add reviewer notes here (optional)"></textarea>`
       }
 
       <h2>Manager Signature</h2>
@@ -183,12 +189,48 @@ export async function approvalsView(root: HTMLElement) {
       ${
         isReviewed
           ? ""
-          : `<div class="review-buttons">
-        <div id="reject-button">Reject</div>
-        <div id="approve-button">Approve</div>
+          : `<p id="review-error" class="form-error" hidden></p>
+      <div class="review-buttons">
+        <button type="button" id="reject-button">Reject</button>
+        <button type="button" id="approve-button">Approve</button>
       </div>`
       }
     `;
+
+    if (!isReviewed) {
+      card
+        .querySelector<HTMLButtonElement>("#approve-button")!
+        .addEventListener("click", () => saveDecision("Approved"));
+      card
+        .querySelector<HTMLButtonElement>("#reject-button")!
+        .addEventListener("click", () => saveDecision("Rejected"));
+    }
+  }
+
+  async function saveDecision(decision: ReviewDecision) {
+    const item = pending.find((a) => a.id === selectedId);
+    if (!item) return;
+
+    const notes = card.querySelector<HTMLTextAreaElement>("#reviewer-notes")!;
+    const error = card.querySelector<HTMLParagraphElement>("#review-error")!;
+    const buttons = card.querySelectorAll<HTMLButtonElement>(
+      ".review-buttons button",
+    );
+    buttons.forEach((button) => (button.disabled = true));
+    error.hidden = true;
+
+    try {
+      await saveReview(item.id, decision, notes.value.trim());
+      await loadApprovals();
+      renderLists();
+      renderReview();
+    } catch (err) {
+      console.error("Failed to save review:", err);
+      error.textContent =
+        err instanceof Error ? err.message : "Could not save this review.";
+      error.hidden = false;
+      buttons.forEach((button) => (button.disabled = false));
+    }
   }
 }
 
@@ -253,6 +295,28 @@ async function getApprovals(managerId: string) {
         (a, b) => (b.reviewedAt?.getTime() ?? 0) - (a.reviewedAt?.getTime() ?? 0),
       ),
   };
+}
+
+async function saveReview(
+  reviewId: string,
+  decision: ReviewDecision,
+  reviewerNotes: string,
+) {
+  const { data, error } = await supabase
+    .from("submission_review")
+    .update({
+      review_status: decision,
+      reviewed_at: new Date().toISOString(),
+      reviewer_id: currentUser!.id,
+      reviewer_notes: reviewerNotes || null,
+    })
+    .eq("submission_review_id", reviewId)
+    .eq("review_status", "Pending")
+    .select("submission_review_id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) {
+    throw new Error("This submission has already been reviewed.");
+  }
 }
 
 function fullName(person: PersonName | null): string {
