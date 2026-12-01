@@ -190,7 +190,7 @@ export async function requestsView(root: HTMLElement) {
       renderForm();
     });
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!chosenFile) {
         showError("Choose a report file before submitting.");
@@ -200,10 +200,15 @@ export async function requestsView(root: HTMLElement) {
       //temporary holder for submit
       console.log("Submitting", request.id, chosenFile.name, notes.value);
 
-      request.submitted = true;
-      chosenFile = null;
-      renderList();
-      renderForm();
+      if (await uploadFile(chosenFile)) {
+        request.submitted = true;
+        chosenFile = null;
+        renderList();
+        renderForm();
+      } else {
+        error.innerHTML = "Failed to submit file.";
+        error.hidden = false;
+      }
     });
 
     function pickFile(file: File) {
@@ -305,4 +310,40 @@ async function getRequests() {
     requests.push(newRequest);
   }
   return requests;
+}
+
+async function uploadFile(file: File): Promise<boolean> {
+  const filePath = `test_dir/${file.name}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("report_files")
+    .upload(filePath, file, { upsert: true });
+  if (uploadError) {
+    console.log("File could not be uploaded.", uploadError);
+    return false;
+  }
+  console.log("File uploaded successfully");
+
+  const { error: insertError } = await supabase.from("file").insert({
+    name: file.name,
+    file_type: getFileExtension(file),
+    file_path: filePath,
+    date_created: convertDate(file.lastModified),
+  });
+  if (insertError) {
+    console.log("Failed to insert file table row.", insertError);
+  }
+  console.log("file table row created successfully");
+  return true;
+}
+
+function convertDate(unixTimestamp: number) {
+  var d = new Date(unixTimestamp);
+  return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+}
+
+function getFileExtension(file: File) {
+  let fileName = file.name;
+  let extension = fileName.substring(fileName.lastIndexOf(".") + 1);
+  return extension;
 }
