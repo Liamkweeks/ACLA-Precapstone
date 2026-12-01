@@ -317,7 +317,7 @@ async function uploadFile(file: File): Promise<boolean> {
 
   const { error: uploadError } = await supabase.storage
     .from("report_files")
-    .upload(filePath, file, { upsert: true });
+    .upload(filePath, file);
   if (uploadError) {
     console.log("File could not be uploaded.", uploadError);
     return false;
