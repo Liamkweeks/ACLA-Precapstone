@@ -1,4 +1,7 @@
-import "./index.css";
+import "@fontsource/alegreya-sans/400.css";
+import "@fontsource/alegreya-sans/500.css";
+import "@fontsource/alegreya-sans/700.css";
+import "./styles/global.css";
 import { setSignedIn } from "./ui/router";
 import { supabase } from "./utils/supabase";
 import { loadUserDetails, setCurrentUserDetails } from "./utils/userDetails";

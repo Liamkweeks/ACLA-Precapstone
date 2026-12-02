@@ -2,13 +2,15 @@
   display: flex;
   flex-direction: column;
   background: var(--sidebar-bg);
+  color: var(--text-on-dark);
   padding: 24px 0 16px;
 }
 
 .brand {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   margin: 0 16px 40px;
+  color: var(--text-on-dark);
 }
 
 .tabs {
@@ -22,22 +24,22 @@
   padding: 8px 16px;
   margin: 0 6px 0 0;
   border: none;
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
   background: transparent;
-  font: inherit;
   font-size: 13px;
-  color: var(--text);
+  color: var(--text-on-dark-muted);
   cursor: pointer;
 }
 .tab:hover {
-  background: var(--tab-hover);
+  background: var(--sidebar-hover);
+  color: var(--text-on-dark);
 }
 .tab.active {
-  background: var(--tab-active);
-  color: white;
+  background: var(--accent);
+  color: var(--text-on-dark);
 }
 
-footer {
+#sidebar footer {
   margin-top: auto;
   padding: 0 16px;
   font-size: 12px;
@@ -45,17 +47,18 @@ footer {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  color: var(--text-on-dark-muted);
 }
 
 .logout-button {
   background: none;
   border: 0;
   padding: 0;
-  color: inherit;
-  font: inherit;
+  color: var(--text-on-dark-muted);
+  cursor: pointer;
 }
 
 .logout-button:hover {
+  color: var(--text-on-dark);
   text-decoration: underline;
-  cursor: pointer;
 }
