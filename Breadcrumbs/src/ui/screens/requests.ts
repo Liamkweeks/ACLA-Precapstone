@@ -13,21 +13,23 @@ interface ReportRequest {
 }
 
 const ALLOWED_TYPES = ["pdf", "docx", "xlsx", "csv", "txt"];
+const DATABASE_FILE_TYPES: Partial<Record<string, string>> = {
+  csv: "CSV",
+  xlsx: "other",
+};
 const MAX_SIZE_MB = 25;
 
 export async function requestsView(root: HTMLElement) {
   let requests: ReportRequest[] = [];
   let selectedId: string | null = null;
-  let chosenFile: File | null = null;
 
   root.innerHTML = /*html*/ `
     <h2>Requests</h2>
-    <div class="requests-layout">
+    <p class="requests-status" role="status">Loading requests…</p>
+    <div class="requests-layout" hidden>
       <div class="requests-list-section">
         <h2>Requested Reports</h2>
-        <div id="request-list" class="report-card-list">
-          <p class="empty-text">Loading requests...</p>
-        </div>
+        <div id="request-list" class="report-card-list"></div>
       </div>
       <div class="requests-main-section">
         <div id="submission-card"></div>
@@ -35,27 +37,32 @@ export async function requestsView(root: HTMLElement) {
     </div>
   `;
 
-  const list = root.querySelector<HTMLDivElement>("#request-list")!;
-  const card = root.querySelector<HTMLDivElement>("#submission-card")!;
+  const status = root.querySelector<HTMLParagraphElement>(".requests-status")!;
+  const layout = root.querySelector<HTMLDivElement>(".requests-layout")!;
 
   try {
     requests = await getRequests();
-    selectedId = requests.find((r) => !r.submitted)?.id ?? null;
+    selectedId =
+      requests.find((r) => !r.submitted)?.id ?? requests[0]?.id ?? null;
   } catch (err) {
     console.error("Failed to load requests:", err);
-    list.innerHTML = `<p class="empty-text">Unable to load report requests.</p>`;
+    status.textContent = "Unable to load report requests.";
     return;
   }
 
+  if (requests.length === 0) {
+    status.textContent = "No report requests yet.";
+    return;
+  }
+
+  const list = root.querySelector<HTMLDivElement>("#request-list")!;
+  const card = root.querySelector<HTMLDivElement>("#submission-card")!;
+  status.hidden = true;
+  layout.hidden = false;
   renderList();
   renderForm();
 
   function renderList() {
-    if (requests.length === 0) {
-      list.innerHTML = `<p class="empty-text">No report requests yet.</p>`;
-      return;
-    }
-
     list.innerHTML = requests
       .map(
         (r) => /*html*/ `
@@ -77,7 +84,6 @@ export async function requestsView(root: HTMLElement) {
       .forEach((btn) => {
         btn.addEventListener("click", () => {
           selectedId = btn.dataset.id ?? null;
-          chosenFile = null;
           renderList();
           renderForm();
         });
@@ -96,18 +102,20 @@ export async function requestsView(root: HTMLElement) {
     if (request.submitted) {
       card.innerHTML = /*html*/ `
         <h2>Report Submission</h2>
-        <p class="empty-text">${escapeHtml(request.reportType)} has been submitted and is waiting for approval.</p>
+        <p class="empty-text">${escapeHtml(request.reportType)} has been submitted.</p>
       `;
       return;
     }
 
     try {
-      const { profile, role } = await loadUserDetails(request.requestedBy);
+      const { profile } = await loadUserDetails(request.requestedBy);
       requestedByName = `${profile.first_name} ${profile.last_name}`;
     } catch (error) {
       requestedByName = request.requestedBy;
       console.error("Could not load user details", error);
     }
+
+    if (selectedId !== request.id || request.submitted || list.inert) return;
 
     card.innerHTML = /*html*/ `
       <form id="submit-form" novalidate>
@@ -157,6 +165,9 @@ export async function requestsView(root: HTMLElement) {
     const selectedFile = card.querySelector<HTMLDivElement>("#selected-file")!;
     const notes = card.querySelector<HTMLTextAreaElement>("#notes")!;
     const error = card.querySelector<HTMLParagraphElement>("#form-error")!;
+    const submitButton =
+      form.querySelector<HTMLButtonElement>("#submit-button")!;
+    let chosenFile: File | null = null;
 
     card
       .querySelector("#browse-button")!
@@ -192,27 +203,38 @@ export async function requestsView(root: HTMLElement) {
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (selectedId !== request.id || submitButton.disabled) return;
       if (!chosenFile) {
         showError("Choose a report file before submitting.");
         return;
       }
 
-      //temporary holder for submit
-      console.log("Submitting", request.id, chosenFile.name, notes.value);
+      submitButton.disabled = true;
+      submitButton.textContent = "Submitting…";
+      form.inert = true;
+      list.inert = true;
+      error.hidden = true;
 
-      if (await uploadFile(chosenFile)) {
-        request.submitted = true;
-        chosenFile = null;
-        renderList();
-        renderForm();
-      } else {
-        error.innerHTML = "Failed to submit file.";
-        error.hidden = false;
+      try {
+        await submitReport(request.id, chosenFile, notes.value.trim() || null);
+      } catch (err) {
+        console.error("Report submission failed:", err);
+        showError("Could not save your report submission. Please try again.");
+        return;
+      } finally {
+        form.inert = false;
+        list.inert = false;
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit";
       }
+
+      request.submitted = true;
+      renderList();
+      renderForm();
     });
 
     function pickFile(file: File) {
-      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const ext = getFileExtension(file);
       if (!ALLOWED_TYPES.includes(ext)) {
         showError(
           `This file type isn't allowed. Use ${ALLOWED_TYPES.map((t) => t.toUpperCase()).join(", ")}.`,
@@ -252,7 +274,7 @@ export async function requestsView(root: HTMLElement) {
 }
 
 // stops text from the database being read as html
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -312,38 +334,59 @@ async function getRequests() {
   return requests;
 }
 
-async function uploadFile(file: File): Promise<boolean> {
-  const filePath = `test_dir/${file.name}`;
+async function submitReport(requestId: string, file: File, notes: string | null) {
+  // Use the file row's ID in the upload path to avoid filename collisions.
+  const fileId = crypto.randomUUID();
+  const extension = getFileExtension(file);
+  const filePath = `test_dir/${fileId}.${extension}`;
+  const bucket = supabase.storage.from("report_files");
 
-  const { error: uploadError } = await supabase.storage
-    .from("report_files")
-    .upload(filePath, file);
-  if (uploadError) {
-    console.log("File could not be uploaded.", uploadError);
-    return false;
+  const { error: uploadError } = await bucket.upload(filePath, file);
+  if (uploadError) throw uploadError;
+
+  try {
+    const { error: fileError } = await supabase.from("file").insert({
+      file_id: fileId,
+      name: file.name,
+      file_type: DATABASE_FILE_TYPES[extension] ?? extension,
+      file_path: filePath,
+      date_created: new Date(file.lastModified).toISOString().slice(0, 10),
+    });
+    if (fileError) throw fileError;
+
+    const { error: submissionError, status } = await supabase
+      .from("request_submission")
+      .insert({ request_id: requestId, file_id: fileId, notes });
+    if (!submissionError) return;
+
+    if (status === 0 || status >= 500) {
+      // Check for a saved submission if the response may have been lost.
+      const { data } = await supabase
+        .from("request_submission")
+        .select("request_submission_id")
+        .eq("file_id", fileId)
+        .maybeSingle();
+      if (data) return;
+    }
+    throw submissionError;
+  } catch (err) {
+    try {
+      // The foreign key blocks this delete if the file is linked to a submission.
+      const { error: deleteError } = await supabase
+        .from("file")
+        .delete()
+        .eq("file_id", fileId);
+      if (deleteError) throw deleteError;
+
+      const { error: removeError } = await bucket.remove([filePath]);
+      if (removeError) throw removeError;
+    } catch (cleanupError) {
+      console.error("Report upload cleanup failed:", cleanupError);
+    }
+    throw err;
   }
-  console.log("File uploaded successfully");
-
-  const { error: insertError } = await supabase.from("file").insert({
-    name: file.name,
-    file_type: getFileExtension(file),
-    file_path: filePath,
-    date_created: convertDate(file.lastModified),
-  });
-  if (insertError) {
-    console.log("Failed to insert file table row.", insertError);
-  }
-  console.log("file table row created successfully");
-  return true;
-}
-
-function convertDate(unixTimestamp: number) {
-  var d = new Date(unixTimestamp);
-  return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
 }
 
 function getFileExtension(file: File) {
-  let fileName = file.name;
-  let extension = fileName.substring(fileName.lastIndexOf(".") + 1);
-  return extension;
+  return file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase();
 }

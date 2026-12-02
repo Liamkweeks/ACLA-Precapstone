@@ -1,0 +1,78 @@
+ALTER TABLE public.employee ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employee NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Managers read their employees"
+ON public.employee AS PERMISSIVE FOR SELECT TO authenticated
+USING ((EXISTS ( SELECT 1
+   FROM manager m
+  WHERE ((m.manager_id = employee.managed_by) AND (m.user_id = ( SELECT auth.uid() AS uid))))));
+
+ALTER TABLE public.file ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.file NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users full access"
+ON public.file AS PERMISSIVE FOR ALL TO authenticated
+USING (true) WITH CHECK (true);
+
+ALTER TABLE public.file_tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.file_tags NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users full access"
+ON public.file_tags AS PERMISSIVE FOR ALL TO authenticated
+USING (true) WITH CHECK (true);
+
+ALTER TABLE public.manager ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.manager NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Managers read own manager row"
+ON public.manager AS PERMISSIVE FOR SELECT TO authenticated
+USING (((user_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM user_roles r
+  WHERE ((r.user_id = ( SELECT auth.uid() AS uid)) AND (r.role = 'manager'::text))))));
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.profiles NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users access all profiles"
+ON public.profiles AS PERMISSIVE FOR ALL TO authenticated
+USING (true) WITH CHECK (true);
+
+ALTER TABLE public.request ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.request NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Employees read requests assigned to them"
+ON public.request AS PERMISSIVE FOR SELECT TO authenticated
+USING (((assigned_to = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM user_roles r
+  WHERE ((r.user_id = ( SELECT auth.uid() AS uid)) AND (r.role = 'employee'::text))))));
+
+CREATE POLICY "Managers create requests for their employees"
+ON public.request AS PERMISSIVE FOR INSERT TO authenticated
+WITH CHECK (((created_by = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM user_roles r
+  WHERE ((r.user_id = ( SELECT auth.uid() AS uid)) AND (r.role = 'manager'::text)))) AND (EXISTS ( SELECT 1
+   FROM (employee e
+     JOIN manager m ON ((m.manager_id = e.managed_by)))
+  WHERE ((e.user_id = request.assigned_to) AND (m.user_id = ( SELECT auth.uid() AS uid)))))));
+
+CREATE POLICY "Managers read requests they created"
+ON public.request AS PERMISSIVE FOR SELECT TO authenticated
+USING ((created_by = ( SELECT auth.uid() AS uid)));
+
+ALTER TABLE public.request_submission ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.request_submission NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users full access"
+ON public.request_submission AS PERMISSIVE FOR ALL TO authenticated
+USING (true) WITH CHECK (true);
+
+ALTER TABLE public.submission_review ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.submission_review NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users full access"
+ON public.submission_review AS PERMISSIVE FOR ALL TO authenticated
+USING (true) WITH CHECK (true);
+
+ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tags NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users full access"
+ON public.tags AS PERMISSIVE FOR ALL TO authenticated
+USING (true) WITH CHECK (true);
+
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_roles NO FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Read own roles"
+ON public.user_roles AS PERMISSIVE FOR SELECT TO authenticated
+USING (true);

@@ -1,16 +1,24 @@
+import type { ReportStatus } from "./ReportBar";
+
 type ReportType = "request" | "approval";
+
+export function formatDueDate(dueDate: Date | null): string {
+  if (!dueDate) return "Not set";
+  return dueDate.toLocaleDateString("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+}
 
 export default function ReportCard(
   title: string,
   reportType: ReportType,
   isNew: boolean,
   createdBy: string,
-  dueDate: Date,
+  dueDate: Date | null,
+  status?: ReportStatus,
 ): string {
-  const formattedDueDate = dueDate.toLocaleDateString("en-US", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  });
+  const formattedDueDate = formatDueDate(dueDate);
   return `
 
     <div class="report-card-main">
@@ -18,6 +26,7 @@ export default function ReportCard(
       <div class="report-card-header">
         <h2>${title}</h2>
         ${isNew ? '<span class="new-badge">New</span>' : ""}
+        ${status ? `<span class="reports-status reports-status-${status.toLowerCase()}">${status}</span>` : ""}
       </div>
 
       <div >

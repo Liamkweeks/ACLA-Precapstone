@@ -5,6 +5,21 @@
   align-items: start;
 }
 
+.requests-layout[hidden] {
+  display: none;
+}
+
+.requests-status {
+  margin: 0;
+  padding: 24px 16px;
+  border: 1px solid var(--card-bg-grey);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--card-bg-darker-grey);
+  font-size: 13px;
+  text-align: center;
+}
+
 #content .requests-layout h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
 
 .requests-layout .report-card-list { display: flex; flex-direction: column; gap: 10px; }
