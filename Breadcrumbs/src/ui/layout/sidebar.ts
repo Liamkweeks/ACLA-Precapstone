@@ -37,6 +37,13 @@ export function renderSidebar(el: HTMLElement, active: Route) {
     role && roleLabels[role],
   ].filter(Boolean).join(" • ");
 
+  if (import.meta.env.DEV) {
+    const footer = el.querySelector("footer")!;
+    void import("./devAccountSwitcher").then(({ renderDevAccountSwitcher }) => {
+      if (footer.isConnected) renderDevAccountSwitcher(footer);
+    });
+  }
+
   //Logic for log out button
   const logoutButton = el.querySelector<HTMLButtonElement>(
     "button.logout-button",

@@ -24,6 +24,7 @@ supabase.auth.onAuthStateChange((event, session) => {
 
   const user: CurrentUser = {
     id,
+    email,
     name: email ?? "Signed in",
     role: null,
   };

@@ -1,0 +1,47 @@
+.dev-account-switcher {
+  width: 100%;
+}
+
+.dev-account-switcher fieldset {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.dev-account-switcher legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.dev-account-switcher button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dev-account-switcher button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dev-account-switcher button[aria-current='true'] {
+  background: var(--accent);
+  color: var(--light-text);
+}
+
+.dev-account-switcher button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.dev-account-switcher p {
+  margin: 4px 0 0;
+}
+
+.dev-account-switcher p:empty {
+  margin: 0;
+}

@@ -11,6 +11,7 @@ export type UserRole = keyof typeof roleLabels;
 
 export type CurrentUser = {
   id: string;
+  email: string | undefined;
   name: string;
   role: UserRole | null;
 };
