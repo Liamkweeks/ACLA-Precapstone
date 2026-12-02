@@ -1,9 +1,18 @@
 import { supabase } from "./supabase";
 
-type CurrentUser = {
+export const roleLabels = {
+  admin: "Admin",
+  auditor: "Auditor",
+  employee: "Employee",
+  manager: "Manager",
+} as const;
+
+export type UserRole = keyof typeof roleLabels;
+
+export type CurrentUser = {
   id: string;
   name: string;
-  role: string;
+  role: UserRole | null;
 };
 
 export let currentUser: CurrentUser | null = null;
@@ -19,7 +28,11 @@ export async function loadUserDetails(userId: string) {
       .select("first_name, last_name")
       .eq("user_id", userId)
       .single(),
-    supabase.from("user_roles").select("role").eq("user_id", userId).single(),
+    supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle(),
   ]);
 
   if (profileResult.error) throw profileResult.error;
@@ -27,6 +40,6 @@ export async function loadUserDetails(userId: string) {
 
   return {
     profile: profileResult.data,
-    role: rolesResult.data?.role ?? null,
+    role: (rolesResult.data?.role as UserRole | undefined) ?? null,
   };
 }

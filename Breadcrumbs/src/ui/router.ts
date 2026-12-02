@@ -7,7 +7,7 @@ import { approvalsView } from "./screens/approvals";
 import { auditLogView } from "./screens/auditLog";
 import { userRolesView } from "./screens/userAndReports";
 
-import { currentUser } from "../utils/userDetails";
+import { currentUser, type UserRole } from "../utils/userDetails";
 
 export type Route =
   | "login"
@@ -30,6 +30,24 @@ const screens: Record<Route, (root: HTMLElement) => void> = {
 
 let signedIn: boolean | undefined;
 
+export function canAccessRoute(route: Route, role: UserRole | null | undefined) {
+  if (route === "login") return true;
+  if (role === "admin") return route === "audit_log" || route === "user_roles";
+
+  switch (route) {
+    case "user_roles":
+      return false;
+    case "audit_log":
+      return role === "auditor";
+    case "approvals":
+      return role === "manager" || role === "auditor";
+    case "new_request":
+      return role === "manager";
+    default:
+      return true;
+  }
+}
+
 export function setSignedIn(loggedIn: boolean) {
   if (signedIn === loggedIn) return;
 
@@ -38,22 +56,12 @@ export function setSignedIn(loggedIn: boolean) {
 }
 
 export function navigate(route: Route) {
-  //Direct user to login if not signed in.
-  if (!signedIn) route = "login";
-
-  //logic for redirecting users if they try to load pages they are not authorized for
   const role = currentUser?.role;
 
   if (!signedIn) {
     route = "login";
-  } else if (route === "new_request" && role !== "manager") {
-    route = role === "employee" ? "requests" : "reports";
-  } else if (
-    (route === "audit_log" || route === "approvals") &&
-    role !== "manager" &&
-    role !== "auditor"
-  ) {
-    route = "requests";
+  } else if (!canAccessRoute(route, role)) {
+    route = role === "admin" ? "user_roles" : "reports";
   }
 
   const app = document.getElementById("app")!;

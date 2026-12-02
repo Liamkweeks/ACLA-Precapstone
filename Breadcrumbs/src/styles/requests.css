@@ -1,23 +1,15 @@
 .requests-layout {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 16px;
-  align-items: start;
+  --list-width: min(40%, 240px);
 }
 
-.requests-layout[hidden] {
-  display: none;
+.requests-list-section {
+  min-width: 0;
 }
 
 .requests-status {
   margin: 0;
-  padding: 24px 16px;
-  border: 1px solid var(--card-bg-grey);
-  border-radius: 6px;
-  background: var(--input-bg);
   color: var(--card-bg-darker-grey);
   font-size: 13px;
-  text-align: center;
 }
 
 #content .requests-layout h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
@@ -40,10 +32,8 @@
 }
 .request-card-btn:hover .report-card-main { background-color: var(--tab-hover); }
 .request-card-btn.selected  { border-color: var(--dark); }
-.request-card-btn.submitted { opacity: 0.6; }
 .request-card-btn:hover     { opacity: 0.92; }
 .request-card-btn.selected  { border-color: var(--dark); background: #5c5c5c; }
-.request-card-btn.submitted { opacity: 0.7; }
 
 .request-card-btn .report-card-main { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
 .request-card-btn .report-card-header {
@@ -64,8 +54,6 @@
 #submission-card {
   background: #f2f2f2;
   border: 1px solid #b5b5b5;
-  border-radius: 6px;
-  padding: 16px;
 }
 #submission-card form { display: flex; flex-direction: column; }
 #content #submission-card h2 { margin-top: 12px; }

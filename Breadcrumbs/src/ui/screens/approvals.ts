@@ -49,38 +49,36 @@ export async function approvalsView(root: HTMLElement) {
   let selectedId: string | null = null;
 
   root.innerHTML = /*html*/ `
-    <h2>Approvals</h2>
-
-    <div class="approvals-layout">
-      <div class="approvals-list-section">
-        <h2>Approvals Pending</h2>
-        <div id="pending-list" class="report-card-list">
-          <p class="empty-text">Loading approvals...</p>
-        </div>
-        <div class="approvals-reviewed-section">
-          <h2>Reviewed Submissions</h2>
-          <div id="reviewed-list" class="report-card-list">
-            <p class="empty-text">Loading approvals...</p>
+    <section class="split-page" aria-labelledby="approvals-title">
+      <h2 id="approvals-title">Approvals</h2>
+      <div class="approvals-layout split-layout">
+        <section class="approvals-list-section" aria-label="Submissions">
+          <h2>Approvals Pending</h2>
+          <div id="pending-list" class="report-card-list">
+            <p class="empty-text" role="status">Loading approvals…</p>
           </div>
-        </div>
+          <div class="approvals-reviewed-section">
+            <h2>Reviewed Submissions</h2>
+            <div id="reviewed-list" class="report-card-list"></div>
+          </div>
+        </section>
+        <section class="split-panel" id="report-review-card" aria-label="Report review">
+          <p class="split-placeholder">Approval details will appear here.</p>
+        </section>
       </div>
-      <div class="approvals-main-section">
-        <div id="report-review-card"></div>
-      </div>
-    </div>
+    </section>
   `;
 
   const pendingList = root.querySelector<HTMLDivElement>("#pending-list")!;
   const reviewedList = root.querySelector<HTMLDivElement>("#reviewed-list")!;
-  const card = root.querySelector<HTMLDivElement>("#report-review-card")!;
+  const card = root.querySelector<HTMLElement>("#report-review-card")!;
 
   try {
     ({ pending, reviewed } = await getApprovals(currentUser!));
     selectedId = (pending[0] ?? reviewed[0])?.id ?? null;
   } catch (err) {
     console.error("Failed to load approvals:", err);
-    pendingList.innerHTML = `<p class="empty-text">Unable to load approvals.</p>`;
-    reviewedList.innerHTML = `<p class="empty-text">Unable to load approvals.</p>`;
+    pendingList.innerHTML = `<p class="empty-text" role="status">Unable to load approvals.</p>`;
     return;
   }
 
@@ -138,7 +136,7 @@ export async function approvalsView(root: HTMLElement) {
         pending.length + reviewed.length === 0
           ? "There are no approvals to review."
           : "Select an approval to review.";
-      card.innerHTML = `<p class="empty-text">${message}</p>`;
+      card.innerHTML = `<p class="split-placeholder">${message}</p>`;
       return;
     }
 

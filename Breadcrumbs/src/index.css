@@ -41,6 +41,53 @@ body {
   margin: 0 0 16px;
 }
 
+#content:has(> .split-page) {
+  scrollbar-gutter: stable;
+}
+
+.split-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  container-type: inline-size;
+}
+
+.split-layout {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: var(--list-width, minmax(0, 1fr)) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.split-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--card-bg-dark-grey);
+  border-radius: 6px;
+  background: var(--card-bg);
+}
+
+.split-panel:has(> .split-placeholder:only-child) {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.split-placeholder {
+  margin: 0;
+  color: var(--card-bg-darker-grey);
+  font-size: 13px;
+}
+
+@container (max-width: 520px) {
+  .split-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(180px, 1fr);
+  }
+}
+
 .input-box {
   background-color: inherit;
   border-radius: 5px;
@@ -97,9 +144,9 @@ body {
   background: var(--input-bg);
   font: inherit;
   font-size: 13px;
+  text-align: center;
 }
 .login-card input::placeholder {
-  text-align: center;
   color: #aaa;
 }
 
@@ -151,38 +198,10 @@ body {
   align-items: center;
 }
 
-.approvals-layout {
-  display: flex;
-  flex: 1;
-  flex-direction: row;
-  gap: 15px;
-}
-
-.approvals-list-section {
-  flex: 1;
-  flex-direction: column;
-}
-
-.approvals-main-section {
-  flex: 2;
-  flex-direction: column;
-  justify-self: center;
-  align-self: center;
-}
-
 .report-card-list {
   flex-direction: column;
   display: flex;
   gap: 25px;
-}
-
-#report-review-card {
-  border-radius: 8px;
-  background-color: var(--card-bg);
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
 .review-info-section {

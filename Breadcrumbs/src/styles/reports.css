@@ -112,7 +112,8 @@
   text-align: center;
 }
 
-.reports-status-approved {
+.reports-status-approved,
+.reports-status-submitted {
   background: #c7e0cc;
   color: #223c29;
   box-shadow: inset 0 0 0 1px #6c8972;
@@ -130,7 +131,8 @@
   box-shadow: inset 0 0 0 1px #9b7673;
 }
 
-.reports-status-sent {
+.reports-status-sent,
+.reports-status-pending-submission {
   background: #cfdeed;
   color: #243a51;
   box-shadow: inset 0 0 0 1px #6d849e;

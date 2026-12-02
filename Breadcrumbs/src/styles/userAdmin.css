@@ -1,0 +1,152 @@
+.user-admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.user-admin h1,
+#content .user-admin h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.user-admin-search {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.user-admin-search input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--card-bg-darker-grey);
+  border-radius: 6px;
+  background: var(--input-bg);
+  font: inherit;
+  font-weight: 400;
+}
+
+.user-admin-list {
+  max-height: 420px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-admin-list:not(:empty) {
+  margin-top: 12px;
+}
+
+.user-admin-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--card-bg-dark-grey);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-admin-account:hover,
+.user-admin-account[aria-pressed='true'] {
+  background: var(--card-bg-grey);
+}
+
+.user-admin-identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.user-admin-role {
+  color: var(--dark);
+}
+
+.user-admin-fields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+}
+
+.user-admin-fields label[hidden] {
+  display: none;
+}
+
+.user-admin-names {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+}
+
+.user-admin-fields .input-box {
+  min-height: 36px;
+  padding: 6px 8px;
+}
+
+.user-admin-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.user-admin .request-form .btn-dark {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+.user-admin-secondary {
+  padding: 6px 8px;
+  border: 1px solid var(--card-bg-darker-grey);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.user-admin :focus-visible {
+  outline: 2px solid var(--dark);
+  outline-offset: -2px;
+}
+
+.user-admin button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.user-admin-feedback,
+.user-admin-list-status,
+.user-admin-error {
+  font-size: 12px;
+}
+
+.user-admin-feedback:empty,
+.user-admin-list-status:empty,
+.user-admin-error:empty {
+  display: none;
+}
+
+.user-admin-error {
+  margin: 0;
+  color: #8c2724;
+}

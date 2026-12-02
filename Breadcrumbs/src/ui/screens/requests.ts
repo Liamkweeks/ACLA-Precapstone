@@ -24,26 +24,26 @@ export async function requestsView(root: HTMLElement) {
   let selectedId: string | null = null;
 
   root.innerHTML = /*html*/ `
-    <h2>Requests</h2>
-    <p class="requests-status" role="status">Loading requests…</p>
-    <div class="requests-layout" hidden>
-      <div class="requests-list-section">
-        <h2>Requested Reports</h2>
-        <div id="request-list" class="report-card-list"></div>
+    <section class="split-page" aria-labelledby="requests-title">
+      <h2 id="requests-title">Requests</h2>
+      <div class="requests-layout split-layout">
+        <section class="requests-list-section" aria-labelledby="requested-reports-title">
+          <h2 id="requested-reports-title">Requested Reports</h2>
+          <p class="requests-status" role="status">Loading requests…</p>
+          <div id="request-list" class="report-card-list"></div>
+        </section>
+        <section class="split-panel" id="submission-card" aria-label="Report submission">
+          <p class="split-placeholder">Request details will appear here.</p>
+        </section>
       </div>
-      <div class="requests-main-section">
-        <div id="submission-card"></div>
-      </div>
-    </div>
+    </section>
   `;
 
   const status = root.querySelector<HTMLParagraphElement>(".requests-status")!;
-  const layout = root.querySelector<HTMLDivElement>(".requests-layout")!;
 
   try {
-    requests = await getRequests();
-    selectedId =
-      requests.find((r) => !r.submitted)?.id ?? requests[0]?.id ?? null;
+    requests = (await getRequests()).filter((request) => !request.submitted);
+    selectedId = requests[0]?.id ?? null;
   } catch (err) {
     console.error("Failed to load requests:", err);
     status.textContent = "Unable to load report requests.";
@@ -51,26 +51,32 @@ export async function requestsView(root: HTMLElement) {
   }
 
   if (requests.length === 0) {
-    status.textContent = "No report requests yet.";
+    status.textContent = "No report requests awaiting submission.";
     return;
   }
 
+  status.remove();
+
   const list = root.querySelector<HTMLDivElement>("#request-list")!;
-  const card = root.querySelector<HTMLDivElement>("#submission-card")!;
-  status.hidden = true;
-  layout.hidden = false;
+  const card = root.querySelector<HTMLElement>("#submission-card")!;
   renderList();
   renderForm();
 
   function renderList() {
-    list.innerHTML = requests
+    const pendingRequests = requests.filter((request) => !request.submitted);
+    if (pendingRequests.length === 0) {
+      list.innerHTML = `<p class="requests-status" role="status">No report requests awaiting submission.</p>`;
+      return;
+    }
+
+    list.innerHTML = pendingRequests
       .map(
         (r) => /*html*/ `
-      <button class="request-card-btn ${r.id === selectedId ? "selected" : ""} ${r.submitted ? "submitted" : ""}" data-id="${escapeHtml(r.id)}">
+      <button class="request-card-btn ${r.id === selectedId ? "selected" : ""}" data-id="${escapeHtml(r.id)}">
         ${ReportCard(
           escapeHtml(r.reportType),
           "request",
-          !r.submitted,
+          true,
           escapeHtml(r.requestedBy),
           new Date(r.dueDate),
         )}
@@ -95,7 +101,7 @@ export async function requestsView(root: HTMLElement) {
     let requestedByName: string;
 
     if (!request) {
-      card.innerHTML = `<p class="empty-text">Select a request to submit a report.</p>`;
+      card.innerHTML = `<p class="split-placeholder">Select a request to submit or view a report.</p>`;
       return;
     }
 

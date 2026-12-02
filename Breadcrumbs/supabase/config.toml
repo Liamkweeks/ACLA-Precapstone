@@ -1,0 +1,4 @@
+project_id = "breadcrumbs"
+
+[functions.admin-accounts]
+verify_jwt = true

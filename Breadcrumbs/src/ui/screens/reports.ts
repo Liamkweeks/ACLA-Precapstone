@@ -22,7 +22,14 @@ interface ReportRequest {
   }[];
 }
 
-// Reports for other roles still use sample data.
+const employeeStatuses = {
+  Sent: 'Pending submission',
+  Pending: 'Submitted',
+  Approved: 'Submitted',
+  Rejected: 'Rejected',
+} as const;
+
+// The auditor reports view still uses sample data.
 const sampleReports: ReportRow[] = [
   {
     title: 'An Example Report',
@@ -51,15 +58,17 @@ const sampleReports: ReportRow[] = [
 ];
 
 export async function reportsView(root: HTMLElement) {
-  const managerId = currentUser?.role === 'manager' ? currentUser.id : null;
-  let reports: ReportRow[] = managerId ? [] : sampleReports;
-  let loadMessage = managerId ? 'Loading reports…' : '';
+  const isManager = currentUser?.role === 'manager';
+  const employeeId = currentUser?.role === 'employee' ? currentUser.id : undefined;
+  const loadsLiveReports = isManager || employeeId !== undefined;
+  let reports: ReportRow[] = loadsLiveReports ? [] : sampleReports;
+  let loadMessage = loadsLiveReports ? 'Loading reports…' : '';
   root.innerHTML = /*html*/ `
     <section class="reports-page" aria-labelledby="reports-title">
       <header class="reports-header">
         <h1 class="reports-title" id="reports-title">Reports</h1>
         ${
-          managerId
+          isManager
             ? '<button id="submit-request" class="btn-dark" type="button">Submit Request</button>'
             : ''
         }
@@ -158,9 +167,9 @@ export async function reportsView(root: HTMLElement) {
 
   renderList();
 
-  if (managerId) {
+  if (loadsLiveReports) {
     try {
-      reports = await loadManagerReports(managerId);
+      reports = await loadReports(employeeId);
       loadMessage = '';
     } catch (error) {
       console.error('Failed to load reports:', error);
@@ -170,8 +179,8 @@ export async function reportsView(root: HTMLElement) {
   }
 }
 
-async function loadManagerReports(managerId: string): Promise<ReportRow[]> {
-  const { data, error } = await supabase
+async function loadReports(employeeId?: string): Promise<ReportRow[]> {
+  const query = supabase
     .from('request')
     .select<string, ReportRequest>(`
       report_title,
@@ -184,7 +193,6 @@ async function loadManagerReports(managerId: string): Promise<ReportRow[]> {
         )
       )
     `)
-    .eq('created_by', managerId)
     .order('created_at', { ascending: false })
     .order('submitted_at', {
       referencedTable: 'request_submission',
@@ -202,21 +210,22 @@ async function loadManagerReports(managerId: string): Promise<ReportRow[]> {
       referencedTable: 'request_submission.submission_review',
     })
     .limit(1, { referencedTable: 'request_submission.submission_review' });
+  const { data, error } = await (employeeId ? query.eq('assigned_to', employeeId) : query);
   if (error) throw error;
 
   return data.map((request) => {
     const submission = request.request_submission[0];
     const review = submission?.submission_review[0];
-    const status = submission ? (review?.review_status ?? 'Pending') : 'Sent';
+    const reviewStatus = submission ? (review?.review_status ?? 'Pending') : 'Sent';
     const assignee = fullName(request.assignee);
 
     return {
       title: request.report_title || 'Untitled report',
-      status,
+      status: employeeId ? employeeStatuses[reviewStatus] : reviewStatus,
       date: new Date(request.created_at),
       assignee,
       submitter: submission ? assignee : '',
-      reviewer: review && status !== 'Pending' ? fullName(review.reviewer) : '',
+      reviewer: review && reviewStatus !== 'Pending' ? fullName(review.reviewer) : '',
     };
   });
 }

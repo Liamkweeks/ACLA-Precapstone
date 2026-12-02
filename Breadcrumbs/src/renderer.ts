@@ -2,6 +2,7 @@ import "./index.css";
 import { setSignedIn } from "./ui/router";
 import { supabase } from "./utils/supabase";
 import { loadUserDetails, setCurrentUserDetails } from "./utils/userDetails";
+import type { CurrentUser } from "./utils/userDetails";
 
 let activeUser: { id: string } | null = null;
 
@@ -18,13 +19,17 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (activeUser?.id === id) return;
   if (activeUser) setSignedIn(false);
 
-  const user = { id, name: email ?? "Signed in", role: "" };
+  const user: CurrentUser = {
+    id,
+    name: email ?? "Signed in",
+    role: null,
+  };
   activeUser = user;
 
   setTimeout(async () => {
     try {
       const { profile, role } = await loadUserDetails(id);
-      user.name = `${profile.first_name} ${profile.last_name}`;
+      user.name = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || user.name;
       user.role = role;
     } catch (error) {
       console.error("Could not load user details", error);
