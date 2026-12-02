@@ -25,6 +25,15 @@
   gap: 10px;
 }
 
+.approvals-layout .empty-text {
+  font-size: 13px;
+  color: #666;
+}
+
+.approvals-layout .approvals-reviewed-section {
+  margin-top: 24px;
+}
+
 .approvals-layout .report-card-main {
   display: flex;
   flex-direction: column;
@@ -134,6 +143,7 @@
   color: #777;
   font: inherit;
   font-size: 12px;
+  white-space: pre-wrap;
   resize: vertical;
 }
 

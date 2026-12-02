@@ -1,0 +1,88 @@
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
+
+CREATE TABLE public.tags (
+  tag_name text NOT NULL,
+  tag_scope text NOT NULL DEFAULT '''Global'''::text CHECK (tag_scope = ANY (ARRAY['Global'::text, 'Manager'::text])),
+  CONSTRAINT tags_pkey PRIMARY KEY (tag_name)
+);
+CREATE TABLE public.file (
+  file_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  file_type text NOT NULL DEFAULT '''other'''::text CHECK (file_type = ANY (ARRAY['CSV'::text, 'txt'::text, 'pdf'::text, 'docx'::text, 'other'::text])),
+  date_created date NOT NULL,
+  file_path text NOT NULL UNIQUE,
+  CONSTRAINT file_pkey PRIMARY KEY (file_id)
+);
+CREATE TABLE public.request_submission (
+  request_id uuid NOT NULL,
+  request_submission_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  submitted_at timestamp with time zone DEFAULT (now() AT TIME ZONE 'utc'::text),
+  notes text,
+  file_id uuid,
+  CONSTRAINT request_submission_pkey PRIMARY KEY (request_submission_id),
+  CONSTRAINT request_submission_request_id_fkey FOREIGN KEY (request_id) REFERENCES public.request(request_id),
+  CONSTRAINT request_submission_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.file(file_id)
+);
+CREATE TABLE public.submission_review (
+  submission_review_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  reviewed_at timestamp with time zone DEFAULT (now() AT TIME ZONE 'utc'::text),
+  review_status text NOT NULL DEFAULT 'Pending'::text CHECK (review_status = ANY (ARRAY['Pending'::text, 'Approved'::text, 'Rejected'::text])),
+  reviewer_notes text,
+  request_submission_id uuid NOT NULL,
+  reviewer_id uuid,
+  CONSTRAINT submission_review_pkey PRIMARY KEY (submission_review_id),
+  CONSTRAINT submission_review_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.profiles(user_id),
+  CONSTRAINT submission_review_request_submission_id_fkey FOREIGN KEY (request_submission_id) REFERENCES public.request_submission(request_submission_id)
+);
+CREATE TABLE public.file_tags (
+  tag_name text NOT NULL,
+  file_tags_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  file_id uuid NOT NULL,
+  CONSTRAINT file_tags_pkey PRIMARY KEY (file_tags_id),
+  CONSTRAINT file_tags_tag_name_fkey FOREIGN KEY (tag_name) REFERENCES public.tags(tag_name),
+  CONSTRAINT file_tags_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.file(file_id)
+);
+CREATE TABLE public.profiles (
+  user_id uuid NOT NULL DEFAULT auth.uid(),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  first_name text,
+  last_name text,
+  CONSTRAINT profiles_pkey PRIMARY KEY (user_id),
+  CONSTRAINT profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+);
+CREATE TABLE public.user_roles (
+  user_id uuid NOT NULL DEFAULT auth.uid(),
+  role text NOT NULL DEFAULT ''::text CHECK (role = ANY (ARRAY['employee'::text, 'manager'::text, 'auditor'::text])),
+  CONSTRAINT user_roles_pkey PRIMARY KEY (user_id),
+  CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id)
+);
+CREATE TABLE public.request (
+  request_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  created_by uuid DEFAULT auth.uid(),
+  tags text,
+  assigned_to uuid,
+  instructions text,
+  due_at timestamp with time zone,
+  report_title text,
+  CONSTRAINT request_pkey PRIMARY KEY (request_id),
+  CONSTRAINT request_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(user_id),
+  CONSTRAINT request_assigned_to_fkey FOREIGN KEY (assigned_to) REFERENCES public.profiles(user_id)
+);
+CREATE TABLE public.manager (
+  manager_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  CONSTRAINT manager_pkey PRIMARY KEY (manager_id),
+  CONSTRAINT manager_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id)
+);
+CREATE TABLE public.employee (
+  employee_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  managed_by uuid,
+  CONSTRAINT employee_pkey PRIMARY KEY (employee_id),
+  CONSTRAINT employee_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id),
+  CONSTRAINT employee_managed_by_fkey FOREIGN KEY (managed_by) REFERENCES public.manager(manager_id)
+);
+
+

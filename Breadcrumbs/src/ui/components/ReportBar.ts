@@ -1,5 +1,14 @@
 export type ReportStatus = 'Approved' | 'Pending' | 'Rejected';
 
+export interface ReportRow {
+  title: string;
+  status: ReportStatus | 'Sent';
+  date: Date;
+  assignee: string;
+  submitter: string;
+  reviewer: string;
+}
+
 export function formatReportDate(date: Date): string {
   return date.toLocaleDateString('en-US', {
     dateStyle: 'medium',
@@ -7,19 +16,20 @@ export function formatReportDate(date: Date): string {
   });
 }
 
-export default function ReportBar(
-  title: string,
-  status: ReportStatus,
-  date: Date,
-  submitter: string,
-  approver: string,
-): HTMLTableRowElement {
+export default function ReportBar({
+  title,
+  status,
+  date,
+  assignee,
+  submitter,
+  reviewer,
+}: ReportRow): HTMLTableRowElement {
   const row = document.createElement('tr');
   row.className = 'reports-row';
-  for (const value of [title, submitter, approver]) {
+  for (const value of [title, assignee, submitter, reviewer]) {
     const cell = row.insertCell();
     cell.className = 'reports-cell';
-    cell.textContent = value;
+    cell.textContent = value || '—';
   }
 
   const dateCell = row.insertCell();
