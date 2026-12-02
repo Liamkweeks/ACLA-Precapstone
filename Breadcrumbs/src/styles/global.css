@@ -3,7 +3,7 @@
   --column-grey: #4f5254;
   --sea-foam-white: #d9dbda;
   --basalt-black: #2b2d30;
-
+  --sidebar-bg: #4f5254;
   --page-bg: var(--sea-foam-white);
   --surface: #f5f6f5;
   --hover: #e4e6e5;
@@ -311,7 +311,8 @@ textarea {
   text-align: center;
 }
 
-.reports-status-approved {
+.reports-status-approved,
+.reports-status-submitted {
   background: #d6e7da;
   color: #22412b;
 }
@@ -326,7 +327,8 @@ textarea {
   color: #5a2a26;
 }
 
-.reports-status-sent {
+.reports-status-sent,
+.reports-status-pending-submission {
   background: var(--accent-soft);
   color: var(--accent);
 }

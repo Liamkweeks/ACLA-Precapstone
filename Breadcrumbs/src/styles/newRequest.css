@@ -2,12 +2,15 @@
   width: min(100%, 520px);
   margin-inline: auto;
   padding: 28px;
-  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
+  background: var(--surface);
 }
 
 .request-form-title {
   margin: 0 0 24px;
+  font-size: 18px;
+  color: var(--accent);
 }
 
 .request-back-button {
@@ -15,13 +18,13 @@
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
+  color: var(--muted);
+  font-size: 13px;
   cursor: pointer;
 }
 
 .request-back-button:hover {
+  color: var(--text);
   text-decoration: underline;
 }
 
@@ -33,17 +36,14 @@
 .request-form label {
   display: grid;
   gap: 6px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .request-form .input-box {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: var(--surface);
-  font: inherit;
+  min-height: 40px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -58,7 +58,6 @@
 
 .request-form .btn-dark {
   justify-self: end;
-  min-height: 44px;
-  padding-inline: 16px;
-  font-size: 14px;
+  min-height: 40px;
+  font-size: 13px;
 }
