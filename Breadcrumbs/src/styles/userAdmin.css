@@ -24,9 +24,9 @@
   width: 100%;
   min-height: 34px;
   padding: 6px 8px;
-  border: 1px solid var(--card-bg-darker-grey);
+  border: 1px solid var(--muted);
   border-radius: 6px;
-  background: var(--input-bg);
+  background: var(--surface);
   font: inherit;
   font-weight: 400;
 }
@@ -52,7 +52,7 @@
   gap: 8px;
   padding: 10px 8px;
   border: 0;
-  border-bottom: 1px solid var(--card-bg-dark-grey);
+  border-bottom: 1px solid var(--border);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -63,7 +63,7 @@
 
 .user-admin-account:hover,
 .user-admin-account[aria-pressed='true'] {
-  background: var(--card-bg-grey);
+  background: var(--hover);
 }
 
 .user-admin-identity {
@@ -74,7 +74,7 @@
 }
 
 .user-admin-role {
-  color: var(--dark);
+  color: var(--accent);
 }
 
 .user-admin-fields {
@@ -115,9 +115,9 @@
 
 .user-admin-secondary {
   padding: 6px 8px;
-  border: 1px solid var(--card-bg-darker-grey);
+  border: 1px solid var(--muted);
   border-radius: 6px;
-  background: var(--input-bg);
+  background: var(--surface);
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -125,7 +125,7 @@
 }
 
 .user-admin :focus-visible {
-  outline: 2px solid var(--dark);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 

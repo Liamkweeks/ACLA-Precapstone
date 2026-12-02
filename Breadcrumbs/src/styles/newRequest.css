@@ -2,7 +2,7 @@
   width: min(100%, 520px);
   margin-inline: auto;
   padding: 28px;
-  background: var(--card-bg);
+  background: var(--surface);
   border-radius: 12px;
 }
 
@@ -40,15 +40,15 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--dark);
+  border: 1px solid var(--accent);
   border-radius: 6px;
-  background: var(--input-bg);
+  background: var(--surface);
   font: inherit;
   font-weight: 400;
 }
 
 .request-form .input-box:focus-visible {
-  outline: 2px solid var(--dark);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
