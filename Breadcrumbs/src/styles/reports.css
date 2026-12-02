@@ -37,17 +37,10 @@
   width: 100%;
   min-height: 34px;
   padding: 6px 8px;
-  border: 1px solid var(--card-bg-darker-grey);
-  border-radius: 6px;
-  background: var(--input-bg);
-  color: inherit;
-  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: white;
   font-weight: 400;
-}
-
-.reports-input:focus-visible {
-  outline: 2px solid var(--dark);
-  outline-offset: 2px;
 }
 
 .reports-table-frame {
@@ -55,16 +48,16 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--card-bg-dark-grey);
-  border-radius: 6px;
-  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .reports-table-scroll {
   flex: 1 0 auto;
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--card-bg-darker-grey) var(--card-bg);
+  scrollbar-color: var(--column-grey) var(--surface);
 }
 
 .reports-table {
@@ -82,7 +75,8 @@
 }
 
 .reports-table-header {
-  background: var(--card-bg-grey);
+  background: var(--accent);
+  color: var(--light-text);
 }
 
 .reports-name-column {
@@ -90,7 +84,11 @@
 }
 
 .reports-row {
-  border-top: 1px solid var(--card-bg-dark-grey);
+  border-top: 1px solid var(--border);
+}
+
+.reports-row:hover {
+  background: var(--surface-muted);
 }
 
 .reports-date-column {
@@ -100,43 +98,11 @@
 }
 
 .reports-status-column {
-  width: 84px;
-}
-
-.reports-status {
-  display: block;
-  padding: 3px 6px;
-  border-radius: 10px;
-  background: var(--input-bg);
-  font-size: 11px;
-  text-align: center;
-}
-
-.reports-status-approved {
-  background: #c7e0cc;
-  color: #223c29;
-  box-shadow: inset 0 0 0 1px #6c8972;
-}
-
-.reports-status-pending {
-  background: #e4d7bc;
-  color: #413316;
-  box-shadow: inset 0 0 0 1px #8e7e60;
-}
-
-.reports-status-rejected {
-  background: #f1cfcc;
-  color: #4b2b2a;
-  box-shadow: inset 0 0 0 1px #9b7673;
-}
-
-.reports-status-sent {
-  background: #cfdeed;
-  color: #243a51;
-  box-shadow: inset 0 0 0 1px #6d849e;
+  width: 110px;
 }
 
 .reports-empty {
   padding: 20px 12px;
   text-align: center;
+  color: var(--text-muted);
 }
