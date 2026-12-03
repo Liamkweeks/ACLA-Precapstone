@@ -38,3 +38,9 @@ COMMIT;
 ```
 
 Sign out and back in to see **User Admin**. From there, an admin can assign roles to other users.
+
+## Shared report tags
+
+Apply `migrations/20261202000300_global_report_tags.sql` after the role and manager report migrations. Managers maintain the shared tag catalog. Employees and managers can apply or remove tags on reports visible to them under the existing request policies. Renaming or deleting a tag updates its report and file associations.
+
+The migration imports each existing nonblank request tag value as one tag because the old field had no delimiter. It preserves the original text column and all existing tag names. New report tags are stored in `request_tags`.

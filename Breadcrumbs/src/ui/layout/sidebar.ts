@@ -7,6 +7,7 @@ const tabs: { route: Route; label: string }[] = [
   { route: "reports", label: "Reports" },
   { route: "requests", label: "Requests" },
   { route: "approvals", label: "Approvals" },
+  { route: "tags", label: "Tags" },
   { route: "audit_log", label: "Audit Log" },
   { route: "user_roles", label: "User Admin" },
 ];

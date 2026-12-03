@@ -40,7 +40,7 @@ export default function ReportBar({
   badge.className = `reports-status reports-status-${status.toLowerCase().replaceAll(' ', '-')}`;
   badge.textContent = status;
   const statusCell = row.insertCell();
-  statusCell.className = 'reports-cell';
+  statusCell.className = 'reports-cell reports-status-column';
   statusCell.append(badge);
 
   return row;

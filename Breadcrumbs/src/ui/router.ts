@@ -6,6 +6,7 @@ import { newRequestView } from "./screens/newRequests";
 import { approvalsView } from "./screens/approvals";
 import { auditLogView } from "./screens/auditLog";
 import { userRolesView } from "./screens/userAndReports";
+import { tagsView } from "./screens/tags";
 
 import { currentUser, type UserRole } from "../utils/userDetails";
 
@@ -16,6 +17,7 @@ export type Route =
   | "new_request"
   | "approvals"
   | "audit_log"
+  | "tags"
   | "user_roles";
 
 const screens: Record<Route, (root: HTMLElement) => void> = {
@@ -25,6 +27,7 @@ const screens: Record<Route, (root: HTMLElement) => void> = {
   new_request: newRequestView,
   approvals: approvalsView,
   audit_log: auditLogView,
+  tags: tagsView,
   user_roles: userRolesView,
 };
 
@@ -42,6 +45,7 @@ export function canAccessRoute(route: Route, role: UserRole | null | undefined) 
     case "approvals":
       return role === "manager" || role === "auditor";
     case "new_request":
+    case "tags":
       return role === "manager";
     default:
       return true;

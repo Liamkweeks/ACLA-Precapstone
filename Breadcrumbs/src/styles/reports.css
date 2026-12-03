@@ -18,6 +18,12 @@
   font-size: 15px;
 }
 
+.reports-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .reports-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
@@ -31,6 +37,41 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
+}
+
+.reports-search-field {
+  position: relative;
+}
+
+.report-tag-suggestions {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  max-height: 224px;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+  list-style: none;
+}
+
+.report-tag-suggestions li {
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.report-tag-suggestions li:hover,
+.report-tag-suggestions li[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.report-tag-clear {
+  justify-self: start;
 }
 
 .reports-input {
@@ -104,6 +145,7 @@
 
 .reports-status-column {
   width: 110px;
+  text-align: center;
 }
 
 .reports-empty {

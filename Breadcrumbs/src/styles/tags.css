@@ -1,0 +1,164 @@
+.report-tag-dialog {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  width: min(480px, calc(100% - 32px));
+  color: var(--text);
+}
+
+.report-tag-dialog::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.report-tag-dialog h2 {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.report-tag-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.tag-picker-controls,
+.tags-form-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.tag-picker-field,
+.tags-form-controls .input-box {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.tag-picker-field,
+.tags-create {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tag-picker-controls .input-box {
+  width: 100%;
+  min-height: 32px;
+}
+
+.tag-picker-selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-picker-selected:not(:empty) {
+  margin-top: 8px;
+}
+
+.tag-chip,
+.tag-secondary {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tag-chip {
+  overflow-wrap: anywhere;
+}
+
+.tag-chip:hover,
+.tag-secondary:hover {
+  background: var(--hover);
+}
+
+.tags-page button:disabled,
+.report-tag-dialog button:disabled,
+.tag-picker button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.tag-status {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tag-status:empty {
+  display: none;
+}
+
+.reports-page.tags-page {
+  max-width: 540px;
+  min-height: 0;
+  margin-inline: auto;
+}
+
+.reports-controls.tags-controls {
+  max-width: 264px;
+}
+
+#tags-create-inline {
+  max-width: 540px;
+  margin-bottom: 12px;
+}
+
+.reports-table.tags-table {
+  min-width: 240px;
+}
+
+.tags-table .reports-cell {
+  padding: 4px 12px;
+}
+
+.tags-table thead .reports-cell {
+  padding-block: 7px;
+}
+
+.tags-table .tags-actions-cell {
+  width: 148px;
+  text-align: center;
+}
+
+.tags-row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.tags-page > [data-retry-tags] {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+.tags-row-name {
+  font-size: 13px;
+}
+
+.tags-row-action {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tags-row-action:hover {
+  background: var(--hover);
+}
+
+.report-tags-summary {
+  display: block;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
