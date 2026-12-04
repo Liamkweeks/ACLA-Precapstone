@@ -272,9 +272,17 @@ export async function approvalsView(root: HTMLElement, submissionId?: string) {
       if (!root.isConnected || currentUser !== user) return;
 
       if (action === "open") {
+        if (!data.size) {
+          feedback.textContent = "This attachment is empty.";
+          return;
+        }
         const bytes = await data.arrayBuffer();
         if (!root.isConnected || currentUser !== user) return;
-        await desktop!.openReportFile(file.name, bytes);
+        const opened = await desktop!.openReportFile(file.name, bytes);
+        if (!opened) {
+          feedback.textContent = "Your default app could not open this attachment. You can save a copy with Download.";
+          return;
+        }
       } else {
         const url = URL.createObjectURL(data);
         const link = document.createElement("a");
@@ -287,7 +295,7 @@ export async function approvalsView(root: HTMLElement, submissionId?: string) {
     } catch (error) {
       console.error(`Could not ${action} report file:`, error);
       feedback.textContent = action === "open"
-        ? "Could not open the report file. You can save a copy with Download."
+        ? "Breadcrumbs could not retrieve or prepare this attachment. Please try again."
         : "Could not download the report file. Please try again.";
     } finally {
       open.disabled = download.disabled = false;
@@ -352,7 +360,7 @@ async function getApprovals({ id, role }: NonNullable<typeof currentUser>) {
         due_at,
         assignee:profiles!request_assigned_to_fkey(first_name, last_name)
       ),
-      ${role === "auditor" ? "submission_review!inner" : "submission_review"}(
+      submission_review(
         review_status,
         reviewed_at,
         reviewer_notes,
@@ -361,9 +369,9 @@ async function getApprovals({ id, role }: NonNullable<typeof currentUser>) {
     `,
     )
     .in("submission_review.review_status", ["Approved", "Rejected"]);
-  const { data, error } = await (role === "auditor"
-    ? query
-    : query.eq("request.created_by", id));
+  const { data, error } = await (role === "manager"
+    ? query.eq("request.created_by", id)
+    : query);
   if (error) throw error;
 
   const approvals = (data ?? []).map((submission): ApprovalItem => {

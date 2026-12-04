@@ -39,16 +39,13 @@ const screens: Record<Route, (root: HTMLElement, selectionId?: string) => void> 
 let signedIn: boolean | undefined;
 
 export function canAccessRoute(route: Route, role: UserRole | null | undefined) {
-  if (route === "login") return true;
-  if (role === "admin") return route === "audit_log" || route === "user_roles";
-
   switch (route) {
     case "user_roles":
-      return false;
+      return role === "admin";
     case "audit_log":
-      return role === "auditor";
+      return role === "auditor" || role === "admin";
     case "approvals":
-      return role === "manager" || role === "auditor";
+      return role === "manager" || role === "auditor" || role === "admin";
     case "new_request":
     case "tags":
       return role === "manager";
@@ -62,7 +59,7 @@ export function setSignedIn(loggedIn: boolean) {
 
   signedIn = loggedIn;
   if (!loggedIn) document.getElementById("request-notification")?.remove();
-  navigate(loggedIn ? "reports" : "login");
+  navigate(loggedIn ? (currentUser?.role === "admin" ? "user_roles" : "reports") : "login");
 }
 
 export function addReportBackButton(heading: HTMLElement) {

@@ -70,7 +70,7 @@ A `NULL` result means the expected function is missing. Check whether the shared
 
 Apply [`20261204091051_report_reviews_and_unique_submissions.sql`](migrations/20261204091051_report_reviews_and_unique_submissions.sql) to give each request one submission and each submission one final decision. The migration preserves existing submissions and reviews. If your project already has duplicates, resolve them before applying the migration.
 
-Managers open attachments and record a decision for requests they created. The database records the manager, decision time, and optional notes. Auditors can view completed reviews and their attachments. Breadcrumbs retrieves private attachments through authenticated Storage requests.
+Managers open attachments and record a decision for requests they created. The database records the manager, decision time, and optional notes. Apply [`20261204100617_auditor_admin_report_access.sql`](migrations/20261204100617_auditor_admin_report_access.sql) to let auditors and administrators read requests, submissions, and attached files at every report status. Breadcrumbs retrieves private attachments through authenticated Storage requests.
 
 ## Report notifications
 

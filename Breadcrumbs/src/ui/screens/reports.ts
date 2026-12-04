@@ -61,48 +61,21 @@ const employeeStatuses = {
   Rejected: 'Rejected',
 } as const;
 
-// The auditor reports view still uses sample data.
-const sampleReports: ReportRow[] = [
-  {
-    title: 'An Example Report',
-    status: 'Approved',
-    date: new Date('2026-11-30'),
-    assignee: 'Ryland Grace',
-    submitter: 'Ryland Grace',
-    reviewer: 'Eva Stratt',
-  },
-  {
-    title: 'A Second Report',
-    status: 'Pending',
-    date: new Date('2026-11-29'),
-    assignee: 'Prue McKeel',
-    submitter: 'Prue McKeel',
-    reviewer: '',
-  },
-  {
-    title: 'A Third Report',
-    status: 'Rejected',
-    date: new Date('2026-12-02'),
-    assignee: 'Roman Carax',
-    submitter: 'Roman Carax',
-    reviewer: 'Talia Yang',
-  },
-];
-
 export async function reportsView(root: HTMLElement) {
   const managerId = currentUser?.role === 'manager' ? currentUser.id : undefined;
   const isManager = managerId !== undefined;
   const employeeId =
     currentUser?.role === 'employee' ? currentUser.id : undefined;
-  const loadsLiveReports = isManager || employeeId !== undefined;
-  let reports: ListedReport[] = loadsLiveReports ? [] : sampleReports;
-  let loadMessage = loadsLiveReports ? 'Loading reports…' : '';
+  const canManageTags = isManager || employeeId !== undefined;
+  const canReadAllReviews = currentUser?.role === 'auditor' || currentUser?.role === 'admin';
+  let reports: ListedReport[] = [];
+  let loadMessage = 'Loading reports…';
   root.innerHTML = /*html*/ `
     <section class="reports-page reports-list-page" aria-labelledby="reports-title">
       <header class="reports-header">
         <h1 class="reports-title" id="reports-title">Reports</h1>
         ${
-          loadsLiveReports
+          canManageTags
             ? `<div class="reports-actions">
                  <button id="create-report-tag" class="tag-secondary" type="button" aria-haspopup="dialog">New Tag</button>
                  ${isManager ? '<button id="submit-request" class="btn-dark" type="button">Submit Request</button>' : ''}
@@ -113,16 +86,10 @@ export async function reportsView(root: HTMLElement) {
       <div class="reports-controls">
         <div class="reports-field reports-search-field">
           <label for="report-search">Search</label>
-          <input type="search" class="reports-input" id="report-search" placeholder="${loadsLiveReports ? 'Title, date, or tag' : 'Title or date'}"
-            ${loadsLiveReports ? 'role="combobox" aria-autocomplete="list" aria-controls="report-tag-suggestions" aria-expanded="false" autocomplete="off"' : ''}>
-          ${
-            loadsLiveReports
-              ? `
+          <input type="search" class="reports-input" id="report-search" placeholder="Title, date, or tag"
+            role="combobox" aria-autocomplete="list" aria-controls="report-tag-suggestions" aria-expanded="false" autocomplete="off">
             <ul id="report-tag-suggestions" class="report-tag-suggestions" role="listbox" aria-label="Matching tags" hidden></ul>
             <button class="tag-secondary report-tag-clear" type="button" hidden>Clear tag filter</button>
-          `
-              : ''
-          }
         </div>
         <div class="reports-field">
           <label for="report-sort">Sort by</label>
@@ -133,18 +100,18 @@ export async function reportsView(root: HTMLElement) {
             <option value="assignee">Assigned employee</option>
             <option value="submitter">Submitter</option>
             <option value="reviewer">Reviewer</option>
-            ${loadsLiveReports ? '<option value="tags">Tags (A–Z)</option>' : ''}
+            <option value="tags">Tags (A–Z)</option>
           </select>
         </div>
       </div>
-      ${loadsLiveReports ? '<p id="report-tag-feedback" class="tag-status" role="status"></p>' : ''}
+      ${canManageTags ? '<p id="report-tag-feedback" class="tag-status" role="status"></p>' : ''}
       <div class="reports-table-frame">
         <div class="reports-table-scroll">
           <table class="reports-table" role="table" aria-labelledby="reports-title">
             <thead class="reports-table-header" role="rowgroup">
               <tr role="row">
                 <th scope="col" class="reports-cell reports-name-column">Report name</th>
-                ${loadsLiveReports ? '<th scope="col" class="reports-cell">Tags</th>' : ''}
+                <th scope="col" class="reports-cell">Tags</th>
                 <th scope="col" class="reports-cell">Assigned to</th>
                 <th scope="col" class="reports-cell">Submitted by</th>
                 <th scope="col" class="reports-cell">Reviewed by</th>
@@ -156,7 +123,7 @@ export async function reportsView(root: HTMLElement) {
           </table>
         </div>
       </div>
-      ${loadsLiveReports ? '<dialog id="new-tag-dialog" class="report-tag-dialog" aria-labelledby="new-tag-dialog-title"></dialog>' : ''}
+      ${canManageTags ? '<dialog id="new-tag-dialog" class="report-tag-dialog" aria-labelledby="new-tag-dialog-title"></dialog>' : ''}
       <dialog id="report-tag-editor" class="report-tag-dialog" aria-labelledby="report-tag-title">
         <h2 id="report-tag-title"></h2>
         <div id="report-tag-picker"></div>
@@ -249,7 +216,7 @@ export async function reportsView(root: HTMLElement) {
       row.className = 'reports-row';
       row.setAttribute('role', 'row');
       const cell = row.insertCell();
-      cell.colSpan = loadsLiveReports ? 7 : 6;
+      cell.colSpan = columnLabels.length;
       cell.className = 'reports-cell reports-empty';
       cell.setAttribute('role', 'cell');
       cell.textContent =
@@ -378,16 +345,16 @@ export async function reportsView(root: HTMLElement) {
     }
   });
 
-  if (loadsLiveReports) {
-    const addTagSuggestion = tagAutocomplete(
-      search,
-      root.querySelector<HTMLUListElement>('#report-tag-suggestions')!,
-      root.querySelector<HTMLButtonElement>('.report-tag-clear')!,
-      (tag) => {
-        selectedTag = tag;
-        renderList();
-      },
-    );
+  const addTagSuggestion = tagAutocomplete(
+    search,
+    root.querySelector<HTMLUListElement>('#report-tag-suggestions')!,
+    root.querySelector<HTMLButtonElement>('.report-tag-clear')!,
+    (tag) => {
+      selectedTag = tag;
+      renderList();
+    },
+  );
+  if (canManageTags) {
     const feedback = root.querySelector('#report-tag-feedback')!;
     setupNewTagDialog(
       root.querySelector<HTMLDialogElement>('#new-tag-dialog')!,
@@ -397,8 +364,6 @@ export async function reportsView(root: HTMLElement) {
         feedback.textContent = `Created “${tag}”.`;
       },
     );
-  } else {
-    search.addEventListener('input', renderList);
   }
   sort.addEventListener('change', renderList);
   root
@@ -407,7 +372,7 @@ export async function reportsView(root: HTMLElement) {
 
   renderList();
 
-  if (loadsLiveReports) {
+  if (canManageTags) {
     const tagResizeObserver = new ResizeObserver(() => {
       if (root.isConnected) updateTagOverflow();
       else tagResizeObserver.disconnect();
@@ -417,13 +382,13 @@ export async function reportsView(root: HTMLElement) {
       if (dialog.open) refreshOnClose = true;
       else void refreshReports();
     });
-    await refreshReports();
   }
+  await refreshReports();
 
   async function refreshReports() {
     const version = ++reportLoadVersion;
     try {
-      const loaded = await loadReports(employeeId, managerId);
+      const loaded = await loadReports(employeeId, managerId, canReadAllReviews);
       if (!root.isConnected || version !== reportLoadVersion) return;
       if (dialog.open) {
         refreshOnClose = true;
@@ -440,7 +405,11 @@ export async function reportsView(root: HTMLElement) {
   }
 }
 
-async function loadReports(employeeId?: string, managerId?: string): Promise<ListedReport[]> {
+async function loadReports(
+  employeeId: string | undefined,
+  managerId: string | undefined,
+  canReadAllReviews: boolean,
+): Promise<ListedReport[]> {
   let { data, error } = await queryReports(employeeId, 'request_tags(tag_name)');
   if (error?.code === 'PGRST200' && error.message.includes('request_tags')) {
     ({ data, error } = await queryReports(employeeId, 'tags'));
@@ -461,11 +430,11 @@ async function loadReports(employeeId?: string, managerId?: string): Promise<Lis
 
     return {
       id: request.request_id,
-      target: submission && managerId && managerId === request.created_by
+      target: submission && (canReadAllReviews || (managerId && managerId === request.created_by))
         ? { route: 'approvals', id: submission.request_submission_id }
         : { route: 'requests', id: request.request_id },
       tags: new Set(tags),
-      canEditTags: request.request_tags !== undefined,
+      canEditTags: Boolean(managerId || employeeId) && request.request_tags !== undefined,
       title: request.report_title || 'Untitled report',
       status: employeeId ? employeeStatuses[reviewStatus] : reviewStatus,
       date: new Date(request.created_at),

@@ -38,18 +38,22 @@ ipcMain.handle(openReportFileChannel, async (event, filename: unknown, bytes: un
   const folder = await mkdtemp(path.join(app.getPath('temp'), 'breadcrumbs-report-'));
   temporaryReports.add(folder);
   const reportPath = path.join(folder, `Report - ${title || 'attachment'}.${extension}`);
+  let opened = false;
   try {
     await writeFile(reportPath, new Uint8Array(bytes), { flag: 'wx', mode: 0o600 });
     const error = await shell.openPath(reportPath);
-    if (error) throw new Error('The default application could not open this attachment.');
-  } catch (error) {
-    try {
-      await rm(folder, { recursive: true, force: true });
-      temporaryReports.delete(folder);
-    } catch {
-      // Retry cleanup when Breadcrumbs quits.
+    opened = !error;
+    if (error) console.error('Default application could not open the report file:', error);
+    return opened;
+  } finally {
+    if (!opened) {
+      try {
+        await rm(folder, { recursive: true, force: true });
+        temporaryReports.delete(folder);
+      } catch {
+        // Retry cleanup when Breadcrumbs quits.
+      }
     }
-    throw error;
   }
 });
 

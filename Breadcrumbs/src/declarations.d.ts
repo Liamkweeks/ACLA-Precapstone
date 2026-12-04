@@ -3,6 +3,6 @@ declare module '*.css';
 
 interface Window {
   breadcrumbsDesktop?: {
-    openReportFile(filename: string, bytes: ArrayBuffer): Promise<void>;
+    openReportFile(filename: string, bytes: ArrayBuffer): Promise<boolean>;
   };
 }

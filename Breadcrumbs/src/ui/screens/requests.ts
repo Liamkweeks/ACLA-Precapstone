@@ -149,7 +149,7 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
       <div class="review-info-section">
         <span class="review-info-text">Report: ${escapeHtml(request.reportType)}</span>
         <span class="review-info-text">Requested by: ${escapeHtml(request.requestedBy)}</span>
-        ${user.role === "manager" ? `<span class="review-info-text">Assigned to: ${escapeHtml(request.assignedTo)}</span>` : ""}
+        ${user.role !== "employee" ? `<span class="review-info-text">Assigned to: ${escapeHtml(request.assignedTo)}</span>` : ""}
         <span class="review-info-text">Due by: ${formatDate(request.dueDate)}</span>
       </div>
       ${request.instructions ? `<h2>Instructions</h2>
@@ -355,11 +355,12 @@ async function getRequests(
     )
     .order("created_at", { ascending: false });
 
-  if (user.role === "manager") {
-    if (requestId) query.eq("request_id", requestId);
-    else query.eq("created_by", user.id);
-  } else {
+  if (user.role === "employee") {
     query.eq("assigned_to", user.id);
+  } else if (requestId) {
+    query.eq("request_id", requestId);
+  } else if (user.role === "manager") {
+    query.eq("created_by", user.id);
   }
 
   const { data, error } = await query;
