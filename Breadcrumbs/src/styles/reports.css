@@ -149,6 +149,26 @@
   background: var(--hover);
 }
 
+.reports-row-navigable {
+  cursor: pointer;
+}
+
+.reports-open-report {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.reports-open-report:hover,
+.reports-open-report:focus-visible {
+  text-decoration: underline;
+}
+
 .reports-date-column {
   width: 108px;
   white-space: nowrap;

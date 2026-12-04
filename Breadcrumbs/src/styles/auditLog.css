@@ -1,0 +1,27 @@
+.audit-log table {
+  min-width: 500px;
+}
+
+.audit-log th:nth-child(3) {
+  width: 32%;
+}
+
+.audit-log-status {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-log-status:empty {
+  display: none;
+}
+
+.audit-log-detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.audit-log-more {
+  margin-top: 12px;
+}

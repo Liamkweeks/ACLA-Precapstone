@@ -20,8 +20,27 @@
   margin-top: 24px;
 }
 
+.approval-feedback:empty {
+  display: none;
+}
+
 #report-review-card {
   gap: 4px;
+}
+
+#report-review-card .review-info-file,
+.approval-file-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.approval-file-actions {
+  display: flex;
+}
+
+#report-review-card #review-info-file-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 #content #report-review-card h2 {

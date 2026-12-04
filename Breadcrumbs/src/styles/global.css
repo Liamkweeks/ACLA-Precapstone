@@ -75,6 +75,33 @@ textarea {
   container-type: inline-size;
 }
 
+.report-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+#content .report-detail-heading h2 {
+  margin: 0;
+}
+
+.report-back-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.report-back-button:hover {
+  background: var(--accent-soft);
+}
+
 .split-layout {
   display: grid;
   flex: 1 0 auto;
