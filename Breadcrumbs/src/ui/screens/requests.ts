@@ -1,33 +1,54 @@
 import "../../styles/requests.css";
 import ReportCard from "../components/ReportCard";
+import { addReportBackButton } from "../router";
+import {
+  getReportFileExtension,
+  REPORT_FILE_EXTENSIONS,
+  REPORT_FILE_MAX_MB,
+} from "../../utils/reportFiles";
 import { requestUpdateEvent } from "../../utils/requestUpdates";
-import { currentUser, loadUserDetails } from "../../utils/userDetails";
+import { currentUser } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 
 interface ReportRequest {
   id: string;
   reportType: string;
   requestedBy: string;
+  assignedTo: string;
   dueDate: string | null;
-  instructions: string;
+  instructions: string | null;
   submitted: boolean;
 }
 
-const ALLOWED_TYPES = ["pdf", "docx", "xlsx", "csv", "txt"];
+type RequestProfile = {
+  first_name: string | null;
+  last_name: string | null;
+};
+
+type RequestRow = {
+  request_id: string;
+  report_title: string | null;
+  due_at: string | null;
+  instructions: string | null;
+  requester: RequestProfile | null;
+  assignee: RequestProfile | null;
+  request_submission: { request_submission_id: string }[];
+};
+
 const DATABASE_FILE_TYPES: Partial<Record<string, string>> = {
   csv: "CSV",
   xlsx: "other",
 };
-const MAX_SIZE_MB = 25;
 
-export async function requestsView(root: HTMLElement) {
+export async function requestsView(root: HTMLElement, requestId?: string) {
+  const user = currentUser!;
   let requests: ReportRequest[] = [];
-  let selectedId: string | null = null;
+  let selectedId: string | null = requestId ?? null;
   let loadVersion = 0;
 
   root.innerHTML = /*html*/ `
     <section class="split-page" aria-labelledby="requests-title">
-      <h2 id="requests-title">Requests</h2>
+      <header class="report-detail-heading"><h2 id="requests-title">Requests</h2></header>
       <div class="requests-layout split-layout">
         <section class="requests-list-section" aria-labelledby="requested-reports-title">
           <h2 id="requested-reports-title">Requested Reports</h2>
@@ -41,6 +62,8 @@ export async function requestsView(root: HTMLElement) {
     </section>
   `;
 
+  if (requestId) addReportBackButton(root.querySelector(".report-detail-heading")!);
+
   const status = root.querySelector<HTMLParagraphElement>(".requests-status")!;
   const list = root.querySelector<HTMLDivElement>("#request-list")!;
   const card = root.querySelector<HTMLElement>("#submission-card")!;
@@ -48,21 +71,22 @@ export async function requestsView(root: HTMLElement) {
   async function refreshRequests() {
     const version = ++loadVersion;
     try {
-      const loaded = await getRequests();
+      const loaded = await getRequests(user, requestId);
       if (!root.isConnected || version !== loadVersion) return;
 
       const knownIds = new Set(requests.map((request) => request.id));
+      const hadSelection = requests.some((request) => request.id === selectedId);
       const added = loaded.filter(
-        (request) => !request.submitted && !knownIds.has(request.id),
+        (request) =>
+          (!request.submitted || request.id === requestId) && !knownIds.has(request.id),
       );
       requests = [...added, ...requests];
       status.hidden = true;
 
       // Keep the selected request and any file or notes the employee is working on.
-      const firstSelection = selectedId === null && requests.length > 0;
-      if (firstSelection) selectedId = requests[0].id;
+      if (selectedId === null) selectedId = requests[0]?.id ?? null;
       renderList();
-      if (firstSelection) void renderForm();
+      if (!hadSelection) renderForm();
     } catch (err) {
       console.error("Failed to load requests:", err);
       if (root.isConnected && version === loadVersion && !status.hidden) {
@@ -75,20 +99,22 @@ export async function requestsView(root: HTMLElement) {
   void refreshRequests();
 
   function renderList() {
-    const pendingRequests = requests.filter((request) => !request.submitted);
-    if (pendingRequests.length === 0) {
+    const visibleRequests = requests.filter(
+      (request) => !request.submitted || request.id === requestId,
+    );
+    if (visibleRequests.length === 0) {
       list.innerHTML = `<p class="requests-status" role="status">No report requests awaiting submission.</p>`;
       return;
     }
 
-    list.innerHTML = pendingRequests
+    list.innerHTML = visibleRequests
       .map(
         (r) => /*html*/ `
       <button class="request-card-btn ${r.id === selectedId ? "selected" : ""}" data-id="${escapeHtml(r.id)}">
         ${ReportCard(
           escapeHtml(r.reportType),
           "request",
-          true,
+          !r.submitted,
           escapeHtml(r.requestedBy),
           r.dueDate ? new Date(r.dueDate) : null,
         )}
@@ -108,50 +134,41 @@ export async function requestsView(root: HTMLElement) {
       });
   }
 
-  async function renderForm() {
+  function renderForm(alreadySubmitted = false) {
     const request = requests.find((r) => r.id === selectedId);
-    let requestedByName: string;
 
     if (!request) {
-      card.innerHTML = `<p class="split-placeholder">Select a request to submit or view a report.</p>`;
+      const message = selectedId === requestId
+        ? "This report request is unavailable."
+        : "Select a request to submit or view a report.";
+      card.innerHTML = `<p class="split-placeholder">${message}</p>`;
       return;
     }
 
-    if (request.submitted) {
+    const details = /*html*/ `
+      <div class="review-info-section">
+        <span class="review-info-text">Report: ${escapeHtml(request.reportType)}</span>
+        <span class="review-info-text">Requested by: ${escapeHtml(request.requestedBy)}</span>
+        ${user.role === "manager" ? `<span class="review-info-text">Assigned to: ${escapeHtml(request.assignedTo)}</span>` : ""}
+        <span class="review-info-text">Due by: ${formatDate(request.dueDate)}</span>
+      </div>
+      ${request.instructions ? `<h2>Instructions</h2>
+        <p class="instructions-text">${escapeHtml(request.instructions)}</p>` : ""}
+    `;
+
+    if (request.submitted || user.role !== "employee") {
       card.innerHTML = /*html*/ `
-        <h2>Report Submission</h2>
-        <p class="empty-text">${escapeHtml(request.reportType)} has been submitted.</p>
+        <h2>${request.submitted ? "Report Submission" : "Request Details"}</h2>
+        ${request.submitted ? `<p class="empty-text">${escapeHtml(request.reportType)} ${alreadySubmitted ? "was already submitted in another session." : "has been submitted."}</p>` : ""}
+        ${details}
       `;
       return;
     }
 
-    try {
-      const { profile } = await loadUserDetails(request.requestedBy);
-      requestedByName = `${profile.first_name} ${profile.last_name}`;
-    } catch (error) {
-      requestedByName = request.requestedBy;
-      console.error("Could not load user details", error);
-    }
-
-    if (selectedId !== request.id || request.submitted || list.inert) return;
-
     card.innerHTML = /*html*/ `
       <form id="submit-form" novalidate>
         <h2>Report Submission</h2>
-        <div class="review-info-section">
-          <span class="review-info-text">Report: ${escapeHtml(request.reportType)}</span>
-          <span class="review-info-text">Requested by: ${escapeHtml(requestedByName)}</span>
-          <span class="review-info-text">Due by: ${formatDate(request.dueDate)}</span>
-        </div>
-
-        ${
-          request.instructions
-            ? `
-          <h2>Instructions</h2>
-          <p class="instructions-text">${escapeHtml(request.instructions)}</p>
-        `
-            : ""
-        }
+        ${details}
 
         <h2>Report File</h2>
         <div id="dropzone" class="dropzone" tabindex="0">
@@ -159,8 +176,8 @@ export async function requestsView(root: HTMLElement) {
           <span class="dropzone-text">Drag and drop your report here</span>
           <span>or</span>
           <button type="button" id="browse-button" class="file-button">Browse files</button>
-          <span class="dropzone-types">${ALLOWED_TYPES.map((t) => t.toUpperCase()).join(", ")} · max ${MAX_SIZE_MB} MB</span>
-          <input id="file-input" type="file" accept="${ALLOWED_TYPES.map((t) => "." + t).join(",")}" hidden />
+          <span class="dropzone-types">${REPORT_FILE_EXTENSIONS.map((t) => t.toUpperCase()).join(", ")} · max ${REPORT_FILE_MAX_MB} MB</span>
+          <input id="file-input" type="file" accept="${REPORT_FILE_EXTENSIONS.map((t) => "." + t).join(",")}" hidden />
         </div>
 
         <div id="selected-file"></div>
@@ -233,8 +250,11 @@ export async function requestsView(root: HTMLElement) {
       list.inert = true;
       error.hidden = true;
 
+      let submitted: boolean;
       try {
-        await submitReport(request.id, chosenFile, notes.value.trim() || null);
+        submitted = await submitReport(
+          request.id, chosenFile, notes.value.trim() || null,
+        );
       } catch (err) {
         console.error("Report submission failed:", err);
         showError("Could not save your report submission. Please try again.");
@@ -248,19 +268,19 @@ export async function requestsView(root: HTMLElement) {
 
       request.submitted = true;
       renderList();
-      renderForm();
+      renderForm(!submitted);
     });
 
     function pickFile(file: File) {
-      const ext = getFileExtension(file);
-      if (!ALLOWED_TYPES.includes(ext)) {
+      const ext = getReportFileExtension(file.name);
+      if (!REPORT_FILE_EXTENSIONS.includes(ext)) {
         showError(
-          `This file type isn't allowed. Use ${ALLOWED_TYPES.map((t) => t.toUpperCase()).join(", ")}.`,
+          `This file type isn't allowed. Use ${REPORT_FILE_EXTENSIONS.map((t) => t.toUpperCase()).join(", ")}.`,
         );
         return;
       }
-      if (file.size > MAX_SIZE_MB * 1024 * 1024) {
-        showError(`This file is over ${MAX_SIZE_MB} MB.`);
+      if (file.size > REPORT_FILE_MAX_MB * 1024 * 1024) {
+        showError(`This file is over ${REPORT_FILE_MAX_MB} MB.`);
         return;
       }
       chosenFile = file;
@@ -316,54 +336,64 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-async function getRequests() {
-  // returns an array of ReportRequest objects
-  let userId = currentUser?.id;
-  const requestObject = await supabase
+async function getRequests(
+  user: NonNullable<typeof currentUser>,
+  requestId?: string,
+): Promise<ReportRequest[]> {
+  const query = supabase
     .from("request")
-    .select(
+    .select<string, RequestRow>(
       `
-      request_id, 
-      report_title, 
-      created_by, 
-      due_at, 
+      request_id,
+      report_title,
+      due_at,
       instructions,
-      request_submission (request_submission_id)
+      requester:profiles!request_created_by_fkey(first_name,last_name),
+      assignee:profiles!request_assigned_to_fkey(first_name,last_name),
+      request_submission(request_submission_id)
       `,
     )
-    .eq("assigned_to", userId)
     .order("created_at", { ascending: false });
-  const { data, error } = requestObject;
-  if (error) throw error;
-  let requests: ReportRequest[] = [];
-  for (const request of data) {
-    let submissionIdExists: boolean = false;
-    if (request.request_submission.length != 0) {
-      submissionIdExists = true;
-    }
-    let newRequest: ReportRequest = {
-      id: request.request_id,
-      reportType: request.report_title,
-      requestedBy: request.created_by,
-      dueDate: request.due_at,
-      instructions: request.instructions,
-      submitted: submissionIdExists,
-    };
-    requests.push(newRequest);
+
+  if (user.role === "manager") {
+    if (requestId) query.eq("request_id", requestId);
+    else query.eq("created_by", user.id);
+  } else {
+    query.eq("assigned_to", user.id);
   }
-  return requests;
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data.map((request) => ({
+    id: request.request_id,
+    reportType: request.report_title || "Untitled report",
+    requestedBy: requestProfileName(request.requester) || "Unknown",
+    assignedTo: requestProfileName(request.assignee) || "Unassigned",
+    dueDate: request.due_at,
+    instructions: request.instructions,
+    submitted: request.request_submission.length > 0,
+  }));
 }
 
-async function submitReport(requestId: string, file: File, notes: string | null) {
+function requestProfileName(profile: RequestProfile | null) {
+  return [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
+}
+
+async function submitReport(
+  requestId: string,
+  file: File,
+  notes: string | null,
+): Promise<boolean> {
   // Use the file row's ID in the upload path to avoid filename collisions.
   const fileId = crypto.randomUUID();
-  const extension = getFileExtension(file);
+  const extension = getReportFileExtension(file.name);
   const filePath = `test_dir/${fileId}.${extension}`;
   const bucket = supabase.storage.from("report_files");
 
   const { error: uploadError } = await bucket.upload(filePath, file);
   if (uploadError) throw uploadError;
 
+  let duplicate = false;
   try {
     const { error: fileError } = await supabase.from("file").insert({
       file_id: fileId,
@@ -377,7 +407,11 @@ async function submitReport(requestId: string, file: File, notes: string | null)
     const { error: submissionError, status } = await supabase
       .from("request_submission")
       .insert({ request_id: requestId, file_id: fileId, notes });
-    if (!submissionError) return;
+    if (!submissionError) return true;
+
+    duplicate =
+      submissionError.code === "23505" &&
+      submissionError.message.includes("request_submission_request_id_key");
 
     if (status === 0 || status >= 500) {
       // Check for a saved submission if the response may have been lost.
@@ -386,7 +420,7 @@ async function submitReport(requestId: string, file: File, notes: string | null)
         .select("request_submission_id")
         .eq("file_id", fileId)
         .maybeSingle();
-      if (data) return;
+      if (data) return true;
     }
     throw submissionError;
   } catch (err) {
@@ -403,10 +437,7 @@ async function submitReport(requestId: string, file: File, notes: string | null)
     } catch (cleanupError) {
       console.error("Report upload cleanup failed:", cleanupError);
     }
+    if (duplicate) return false;
     throw err;
   }
-}
-
-function getFileExtension(file: File) {
-  return file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase();
 }

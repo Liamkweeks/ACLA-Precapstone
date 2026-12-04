@@ -17,11 +17,13 @@ interface PersonName {
 interface ReportRequest {
   request_id: string;
   report_title: string | null;
+  created_by: string | null;
   created_at: string;
   assignee: PersonName | null;
   request_tags?: { tag_name: string }[];
   tags?: string | null;
   request_submission: {
+    request_submission_id: string;
     submission_review: {
       review_status: ReportStatus;
       reviewer: PersonName | null;
@@ -33,6 +35,7 @@ type ListedReport = ReportRow & {
   id?: string;
   tags?: Set<string>;
   canEditTags?: boolean;
+  target?: { route: 'requests' | 'approvals'; id: string };
 };
 
 const tagOrder = new Intl.Collator('en', {
@@ -87,7 +90,8 @@ const sampleReports: ReportRow[] = [
 ];
 
 export async function reportsView(root: HTMLElement) {
-  const isManager = currentUser?.role === 'manager';
+  const managerId = currentUser?.role === 'manager' ? currentUser.id : undefined;
+  const isManager = managerId !== undefined;
   const employeeId =
     currentUser?.role === 'employee' ? currentUser.id : undefined;
   const loadsLiveReports = isManager || employeeId !== undefined;
@@ -98,10 +102,10 @@ export async function reportsView(root: HTMLElement) {
       <header class="reports-header">
         <h1 class="reports-title" id="reports-title">Reports</h1>
         ${
-          isManager
+          loadsLiveReports
             ? `<div class="reports-actions">
                  <button id="create-report-tag" class="tag-secondary" type="button" aria-haspopup="dialog">New Tag</button>
-                 <button id="submit-request" class="btn-dark" type="button">Submit Request</button>
+                 ${isManager ? '<button id="submit-request" class="btn-dark" type="button">Submit Request</button>' : ''}
                </div>`
             : ''
         }
@@ -133,7 +137,7 @@ export async function reportsView(root: HTMLElement) {
           </select>
         </div>
       </div>
-      ${isManager ? '<p id="report-tag-feedback" class="tag-status" role="status"></p>' : ''}
+      ${loadsLiveReports ? '<p id="report-tag-feedback" class="tag-status" role="status"></p>' : ''}
       <div class="reports-table-frame">
         <div class="reports-table-scroll">
           <table class="reports-table" role="table" aria-labelledby="reports-title">
@@ -152,7 +156,7 @@ export async function reportsView(root: HTMLElement) {
           </table>
         </div>
       </div>
-      ${isManager ? '<dialog id="new-tag-dialog" class="report-tag-dialog" aria-labelledby="new-tag-dialog-title"></dialog>' : ''}
+      ${loadsLiveReports ? '<dialog id="new-tag-dialog" class="report-tag-dialog" aria-labelledby="new-tag-dialog-title"></dialog>' : ''}
       <dialog id="report-tag-editor" class="report-tag-dialog" aria-labelledby="report-tag-title">
         <h2 id="report-tag-title"></h2>
         <div id="report-tag-picker"></div>
@@ -170,10 +174,22 @@ export async function reportsView(root: HTMLElement) {
   const sort = root.querySelector<HTMLSelectElement>('#report-sort')!;
   const dialog = root.querySelector<HTMLDialogElement>('#report-tag-editor')!;
   const done = dialog.querySelector<HTMLButtonElement>('footer button')!;
+  const expandedTagRows = new Set<string>();
   let editedReportId: string | undefined;
   let selectedTag: string | undefined;
   let reportLoadVersion = 0;
   let refreshOnClose = false;
+
+  function updateTagOverflow() {
+    for (const more of list.querySelectorAll<HTMLButtonElement>('.report-tags-more')) {
+      const preview = more.parentElement!.querySelector<HTMLElement>('.report-tags-preview')!;
+      const expanded = more.getAttribute('aria-expanded') === 'true';
+      const collapsedHeight = expanded
+        ? 2 * parseFloat(getComputedStyle(preview).lineHeight)
+        : preview.clientHeight;
+      more.hidden = preview.scrollHeight <= Math.ceil(collapsedHeight);
+    }
+  }
 
   function renderList() {
     const term = search.value.trim().toLowerCase();
@@ -245,24 +261,69 @@ export async function reportsView(root: HTMLElement) {
     for (const { report, sortedTags } of rows) {
       const row = ReportBar(report);
       row.setAttribute('role', 'row');
+      const target = report.target;
+      if (target) {
+        row.classList.add('reports-row-navigable');
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'reports-open-report';
+        open.textContent = report.title;
+        row.cells[0].replaceChildren(open);
+        row.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('.report-tags-cell')) return;
+          navigate(target.route, target.id);
+        });
+      }
       if (report.id && report.tags) {
         const { id, tags } = report;
         const cell = row.insertCell(1);
         cell.className = 'reports-cell';
-        const summary = document.createElement('span');
-        summary.className = 'report-tags-summary';
-        summary.textContent = sortedTags.join(', ') || '—';
+        const tagText = sortedTags.join(', ');
 
-        cell.append(summary);
         if (report.canEditTags) {
+          cell.classList.add('report-tags-cell');
           const edit = document.createElement('button');
-          edit.className = 'tag-secondary';
+          const action = tagText ? 'Edit tags' : 'Add tags';
+          edit.className = 'report-tags-trigger';
+          edit.classList.toggle('has-tags', Boolean(tagText));
           edit.type = 'button';
-          edit.textContent = 'Edit tags';
-          edit.setAttribute('aria-label', `Edit tags for ${report.title}`);
+          const preview = document.createElement('span');
+          preview.className = 'report-tags-preview';
+          preview.id = `report-tags-preview-${id}`;
+          preview.textContent = tagText || '—';
+          edit.append(preview);
+          edit.setAttribute('aria-label', `${action} for ${report.title}`);
+          if (tagText) edit.setAttribute('aria-description', `Current tags: ${tagText}`);
+          edit.setAttribute('aria-haspopup', 'dialog');
           edit.dataset.reportTags = id;
-          edit.addEventListener('click', () => openTags(id, report.title, tags));
+          cell.addEventListener('click', () => openTags(id, report.title, tags));
           cell.append(edit);
+          if (tagText) {
+            const more = document.createElement('button');
+            more.className = 'report-tags-more';
+            more.type = 'button';
+            more.setAttribute('aria-controls', preview.id);
+
+            function renderExpansion() {
+              const expanded = expandedTagRows.has(id);
+              const label = expanded ? 'Less' : 'More';
+              preview.classList.toggle('is-expanded', expanded);
+              more.setAttribute('aria-expanded', String(expanded));
+              more.setAttribute('aria-label', `${label} tags for ${report.title}`);
+              more.textContent = label;
+            }
+
+            renderExpansion();
+            more.addEventListener('click', (event) => {
+              event.stopPropagation();
+              if (!expandedTagRows.delete(id)) expandedTagRows.add(id);
+              renderExpansion();
+              updateTagOverflow();
+            });
+            cell.append(more);
+          }
+        } else {
+          cell.textContent = tagText || '—';
         }
       }
       for (const [index, cell] of Array.from(row.cells).entries()) {
@@ -276,6 +337,7 @@ export async function reportsView(root: HTMLElement) {
       }
       list.append(row);
     }
+    updateTagOverflow();
   }
 
   function openTags(id: string, title: string, tags: Set<string>) {
@@ -326,17 +388,15 @@ export async function reportsView(root: HTMLElement) {
         renderList();
       },
     );
-    if (isManager) {
-      const feedback = root.querySelector('#report-tag-feedback')!;
-      setupNewTagDialog(
-        root.querySelector<HTMLDialogElement>('#new-tag-dialog')!,
-        root.querySelector<HTMLButtonElement>('#create-report-tag')!,
-        (tag) => {
-          addTagSuggestion(tag);
-          feedback.textContent = `Created “${tag}”.`;
-        },
-      );
-    }
+    const feedback = root.querySelector('#report-tag-feedback')!;
+    setupNewTagDialog(
+      root.querySelector<HTMLDialogElement>('#new-tag-dialog')!,
+      root.querySelector<HTMLButtonElement>('#create-report-tag')!,
+      (tag) => {
+        addTagSuggestion(tag);
+        feedback.textContent = `Created “${tag}”.`;
+      },
+    );
   } else {
     search.addEventListener('input', renderList);
   }
@@ -348,6 +408,11 @@ export async function reportsView(root: HTMLElement) {
   renderList();
 
   if (loadsLiveReports) {
+    const tagResizeObserver = new ResizeObserver(() => {
+      if (root.isConnected) updateTagOverflow();
+      else tagResizeObserver.disconnect();
+    });
+    tagResizeObserver.observe(list);
     root.addEventListener(isManager ? submissionUpdateEvent : requestUpdateEvent, () => {
       if (dialog.open) refreshOnClose = true;
       else void refreshReports();
@@ -358,7 +423,7 @@ export async function reportsView(root: HTMLElement) {
   async function refreshReports() {
     const version = ++reportLoadVersion;
     try {
-      const loaded = await loadReports(employeeId);
+      const loaded = await loadReports(employeeId, managerId);
       if (!root.isConnected || version !== reportLoadVersion) return;
       if (dialog.open) {
         refreshOnClose = true;
@@ -375,7 +440,7 @@ export async function reportsView(root: HTMLElement) {
   }
 }
 
-async function loadReports(employeeId?: string): Promise<ListedReport[]> {
+async function loadReports(employeeId?: string, managerId?: string): Promise<ListedReport[]> {
   let { data, error } = await queryReports(employeeId, 'request_tags(tag_name)');
   if (error?.code === 'PGRST200' && error.message.includes('request_tags')) {
     ({ data, error } = await queryReports(employeeId, 'tags'));
@@ -383,7 +448,7 @@ async function loadReports(employeeId?: string): Promise<ListedReport[]> {
   if (error) throw error;
   if (!data) return [];
 
-  return data.map((request) => {
+  return data.map((request): ListedReport => {
     const submission = request.request_submission[0];
     const review = submission?.submission_review[0];
     const reviewStatus = submission
@@ -396,6 +461,9 @@ async function loadReports(employeeId?: string): Promise<ListedReport[]> {
 
     return {
       id: request.request_id,
+      target: submission && managerId && managerId === request.created_by
+        ? { route: 'approvals', id: submission.request_submission_id }
+        : { route: 'requests', id: request.request_id },
       tags: new Set(tags),
       canEditTags: request.request_tags !== undefined,
       title: request.report_title || 'Untitled report',
@@ -418,10 +486,12 @@ function queryReports(
     .select<string, ReportRequest>(`
       request_id,
       report_title,
+      created_by,
       created_at,
       ${tagsColumn},
       assignee:profiles!request_assigned_to_fkey(first_name, last_name),
       request_submission(
+        request_submission_id,
         submission_review(
           review_status,
           reviewer:profiles!submission_review_reviewer_id_fkey(first_name, last_name)

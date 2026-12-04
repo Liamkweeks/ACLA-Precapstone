@@ -25,7 +25,7 @@ export type Route =
   | "tags"
   | "user_roles";
 
-const screens: Record<Route, (root: HTMLElement) => void> = {
+const screens: Record<Route, (root: HTMLElement, selectionId?: string) => void> = {
   login: loginView,
   reports: reportsView,
   requests: requestsView,
@@ -63,6 +63,17 @@ export function setSignedIn(loggedIn: boolean) {
   signedIn = loggedIn;
   if (!loggedIn) document.getElementById("request-notification")?.remove();
   navigate(loggedIn ? "reports" : "login");
+}
+
+export function addReportBackButton(heading: HTMLElement) {
+  const back = document.createElement("button");
+  back.className = "report-back-button";
+  back.type = "button";
+  back.textContent = "←";
+  back.setAttribute("aria-label", "Back to Reports");
+  back.title = "Back to Reports";
+  back.addEventListener("click", () => navigate("reports"));
+  heading.prepend(back);
 }
 
 const reportNotifications = {
@@ -130,13 +141,14 @@ export function renderReportNotifications(
   document.body.append(notification);
 }
 
-export function navigate(route: Route) {
+export function navigate(route: Route, selectionId?: string) {
   const role = currentUser?.role;
 
   if (!signedIn) {
     route = "login";
   } else if (!canAccessRoute(route, role)) {
     route = role === "admin" ? "user_roles" : "reports";
+    selectionId = undefined;
   }
 
   const app = document.getElementById("app")!;
@@ -154,5 +166,5 @@ export function navigate(route: Route) {
   const activeTab: Route = route === "new_request" ? "reports" : route;
   renderSidebar(app.querySelector("#sidebar")!, activeTab);
 
-  screens[route](app.querySelector("#content")!);
+  screens[route](app.querySelector("#content")!, selectionId);
 }

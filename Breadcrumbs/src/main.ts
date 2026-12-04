@@ -1,11 +1,67 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { rmSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import started from 'electron-squirrel-startup';
+import {
+  getReportFileExtension,
+  openReportFileChannel,
+  REPORT_FILE_EXTENSIONS,
+  REPORT_FILE_MAX_MB,
+} from './utils/reportFiles';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
   app.quit();
 }
+
+const rendererUrl = new URL(
+  MAIN_WINDOW_VITE_DEV_SERVER_URL ||
+    pathToFileURL(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`)).href,
+).href;
+const temporaryReports = new Set<string>();
+
+ipcMain.handle(openReportFileChannel, async (event, filename: unknown, bytes: unknown) => {
+  if (event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== rendererUrl) {
+    throw new Error('Untrusted attachment request.');
+  }
+
+  const extension = typeof filename === 'string' ? getReportFileExtension(filename) : '';
+  if (typeof filename !== 'string' || !REPORT_FILE_EXTENSIONS.includes(extension) ||
+    !(bytes instanceof ArrayBuffer) || bytes.byteLength > REPORT_FILE_MAX_MB * 1024 * 1024) {
+    throw new Error('Unsupported report attachment.');
+  }
+
+  const title = path.win32.parse(filename).name
+    .replace(/[^\p{L}\p{N} ._()-]/gu, '_').slice(0, 48).trim();
+  const folder = await mkdtemp(path.join(app.getPath('temp'), 'breadcrumbs-report-'));
+  temporaryReports.add(folder);
+  const reportPath = path.join(folder, `Report - ${title || 'attachment'}.${extension}`);
+  try {
+    await writeFile(reportPath, new Uint8Array(bytes), { flag: 'wx', mode: 0o600 });
+    const error = await shell.openPath(reportPath);
+    if (error) throw new Error('The default application could not open this attachment.');
+  } catch (error) {
+    try {
+      await rm(folder, { recursive: true, force: true });
+      temporaryReports.delete(folder);
+    } catch {
+      // Retry cleanup when Breadcrumbs quits.
+    }
+    throw error;
+  }
+});
+
+app.on('will-quit', () => {
+  for (const folder of temporaryReports) {
+    try {
+      rmSync(folder, { recursive: true, force: true });
+    } catch {
+      // A desktop application may still have the temporary copy open.
+    }
+  }
+});
 
 const createWindow = () => {
   // Create the browser window.
@@ -17,14 +73,7 @@ const createWindow = () => {
     },
   });
 
-  // and load the index.html of the app.
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    mainWindow.loadFile(
-      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
-    );
-  }
+  mainWindow.loadURL(rendererUrl);
 
   // Open the DevTools.
   mainWindow.webContents.openDevTools();

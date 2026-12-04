@@ -52,7 +52,7 @@ Sign out and back in to see **Administration**. From there, an admin can assign 
 
 ## Shared report tags
 
-Apply `migrations/20261202000300_global_report_tags.sql` after the role and manager report migrations. Managers maintain the shared tag catalog. Employees and managers can apply or remove tags on reports visible to them under the existing request policies. Renaming or deleting a tag updates its report and file associations.
+Apply `migrations/20261202000300_global_report_tags.sql` after the role and manager report migrations. Apply `migrations/20261204092720_employees_create_shared_tags.sql` to let employees create shared tags from Reports. Managers can create, rename, and delete tags. Employees and managers can apply or remove tags on reports visible to them under the existing request policies. Renaming or deleting a tag updates its report and file associations.
 
 The migration imports each existing nonblank request tag value as one tag because the old field had no delimiter. It preserves the original text column and all existing tag names.
 
@@ -65,6 +65,12 @@ SELECT to_regprocedure('public.create_tagged_request(text,uuid,text,text[])');
 ```
 
 A `NULL` result means the expected function is missing. Check whether the shared report tags migration has been applied. If the expected function exists and submission still gives `PGRST202`, run `NOTIFY pgrst, 'reload schema';` and retry. [PostgREST schema cache](https://docs.postgrest.org/en/stable/references/schema_cache.html#schema-cache-reloading)
+
+## Report submissions and approvals
+
+Apply [`20261204091051_report_reviews_and_unique_submissions.sql`](migrations/20261204091051_report_reviews_and_unique_submissions.sql) to give each request one submission and each submission one final decision. The migration preserves existing submissions and reviews. If your project already has duplicates, resolve them before applying the migration.
+
+Managers open attachments and record a decision for requests they created. The database records the manager, decision time, and optional notes. Auditors can view completed reviews and their attachments. Breadcrumbs retrieves private attachments through authenticated Storage requests.
 
 ## Report notifications
 
