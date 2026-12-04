@@ -39,7 +39,8 @@ textarea {
 
 .app-layout {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
 }
 
@@ -48,9 +49,66 @@ textarea {
   overflow-y: auto;
 }
 
+@media (max-width: 900px) {
+  .app-layout {
+    grid-template-columns: clamp(112px, 22vw, 180px) minmax(0, 1fr);
+  }
+
+  #content {
+    padding: 16px;
+  }
+}
+
 #content h2 {
   font-size: 15px;
   margin: 0 0 16px;
+}
+
+#content:has(> .split-page) {
+  scrollbar-gutter: stable;
+}
+
+.split-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  container-type: inline-size;
+}
+
+.split-layout {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: var(--list-width, minmax(0, 1fr)) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.split-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.split-panel:has(> .split-placeholder:only-child) {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.split-placeholder {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@container (max-width: 520px) {
+  .split-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(180px, 1fr);
+  }
 }
 
 .btn-dark,
@@ -70,6 +128,37 @@ textarea {
 #submit-button:hover,
 #approve-button:hover {
   background: var(--accent-hover);
+}
+
+.request-notification {
+  position: fixed;
+  z-index: 2;
+  inset: auto 16px 16px auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
+  font-size: 13px;
+}
+
+.request-notification p {
+  width: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+
+.request-notification-dismiss {
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
 }
 
 #cancel-button,
@@ -158,6 +247,7 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: white;
+  text-align: center;
 }
 
 .report-card-list {
@@ -263,7 +353,8 @@ textarea {
   text-align: center;
 }
 
-.reports-status-approved {
+.reports-status-approved,
+.reports-status-submitted {
   background: #d6e7da;
   color: #22412b;
 }
@@ -278,7 +369,8 @@ textarea {
   color: #5a2a26;
 }
 
-.reports-status-sent {
+.reports-status-sent,
+.reports-status-pending-submission {
   background: var(--accent-soft);
   color: var(--accent);
 }

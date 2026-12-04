@@ -2,7 +2,7 @@ export type ReportStatus = 'Approved' | 'Pending' | 'Rejected';
 
 export interface ReportRow {
   title: string;
-  status: ReportStatus | 'Sent';
+  status: ReportStatus | 'Sent' | 'Pending submission' | 'Submitted';
   date: Date;
   assignee: string;
   submitter: string;
@@ -37,10 +37,10 @@ export default function ReportBar({
   dateCell.textContent = formatReportDate(date);
 
   const badge = document.createElement('span');
-  badge.className = `reports-status reports-status-${status.toLowerCase()}`;
+  badge.className = `reports-status reports-status-${status.toLowerCase().replaceAll(' ', '-')}`;
   badge.textContent = status;
   const statusCell = row.insertCell();
-  statusCell.className = 'reports-cell';
+  statusCell.className = 'reports-cell reports-status-column';
   statusCell.append(badge);
 
   return row;

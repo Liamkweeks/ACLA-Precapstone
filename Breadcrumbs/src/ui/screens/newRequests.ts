@@ -4,6 +4,7 @@ import { supabase } from "../../utils/supabase";
 
 import { loadManagedEmployees } from "../../utils/employees";
 import { navigate } from "../router";
+import { tagPicker } from "../components/TagPicker";
 
 export function newRequestView(root: HTMLElement) {
   root.innerHTML = `
@@ -31,11 +32,7 @@ export function newRequestView(root: HTMLElement) {
 </select>
       </label>
 
-      <label>
-        Tags
-        <input class="input-box" id="tags" type="text"
-          placeholder="e.g. Facilities" />
-      </label>
+      <section aria-label="Request tags" id="request-tags"></section>
 
      <p id="request-feedback" role="status" hidden></p>      
     <button class="btn-dark" type="submit">Submit request</button>
@@ -49,6 +46,9 @@ export function newRequestView(root: HTMLElement) {
     .addEventListener("click", () => navigate("reports"));
 
   const form = root.querySelector<HTMLFormElement>(".request-form")!;
+  const selectedTags = new Set<string>();
+  const tagFields = form.querySelector<HTMLElement>("#request-tags")!;
+  const picker = tagPicker(tagFields, selectedTags);
   const employeeSelect =
     form.querySelector<HTMLSelectElement>("#assigned-employee")!;
   const feedback =
@@ -93,35 +93,52 @@ export function newRequestView(root: HTMLElement) {
     const description = form
       .querySelector<HTMLTextAreaElement>("#request-description")!
       .value.trim();
-    const tags = form.querySelector<HTMLInputElement>("#tags")!.value.trim();
+    const employeeId = employeeSelect.value;
+    const tags = [...selectedTags];
 
-    if (!title || !employeeSelect.value) {
+    if (!title || !employeeId) {
       showFeedback("Enter a title and select an employee.");
       return;
     }
 
     submit.disabled = true;
+    tagFields.inert = true;
     feedback.hidden = true;
 
     try {
-      const { error } = await supabase.from("request").insert({
-        report_title: title,
-        assigned_to: employeeSelect.value,
-        instructions: description || null,
-        tags: tags || null,
+      let { error } = await supabase.rpc("create_tagged_request", {
+        p_title: title,
+        p_assigned_to: employeeId,
+        p_instructions: description || null,
+        p_tags: tags,
       });
 
+      if (error?.code === "PGRST202") {
+        if (tags.length > 0) {
+          showFeedback(
+            "The server could not find the tagged request function. Ask an administrator to check the shared report tags setup.",
+          );
+          return;
+        }
+        ({ error } = await supabase.from("request").insert({
+          report_title: title,
+          assigned_to: employeeId,
+          instructions: description || null,
+        }));
+      }
       if (error) {
         showFeedback(error.message);
         return;
       }
 
       form.reset();
+      picker.reset();
       showFeedback("Request sent.");
     } catch {
       showFeedback("Could not send request.");
     } finally {
       submit.disabled = false;
+      tagFields.inert = false;
     }
   });
 }

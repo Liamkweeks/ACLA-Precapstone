@@ -1,12 +1,10 @@
 .requests-layout {
-  display: grid;
-  grid-template-columns: 300px 1fr;
+  --list-width: min(40%, 300px);
   gap: 20px;
-  align-items: start;
 }
 
-.requests-layout[hidden] {
-  display: none;
+.requests-list-section {
+  min-width: 0;
 }
 
 #content .requests-layout h2 {
@@ -15,22 +13,19 @@
   margin: 0 0 8px;
 }
 
+#content .requests-layout .report-card-header h2 {
+  margin: 0;
+}
+
 .requests-status {
   margin: 0;
   padding: 24px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: 13px;
   text-align: center;
-}
-
-#submission-card {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 
 #submission-card form {
@@ -59,7 +54,7 @@
   align-items: center;
   gap: 4px;
   padding: 18px;
-  border: 1px dashed var(--border-strong);
+  border: 1px dashed var(--muted);
   border-radius: var(--radius);
   background: white;
   font-size: 12px;
@@ -69,6 +64,11 @@
 .dropzone.dragging {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+
+.dropzone:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .dropzone-icon {
@@ -84,5 +84,5 @@
 
 .dropzone-types {
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--muted);
 }

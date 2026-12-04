@@ -1,0 +1,7 @@
+project_id = "breadcrumbs"
+
+[functions.admin-accounts]
+verify_jwt = true
+
+[functions.request-notification-emails]
+verify_jwt = false

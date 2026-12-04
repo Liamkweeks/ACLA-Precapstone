@@ -1,27 +1,24 @@
-import { navigate, Route } from "../router";
+import { canAccessRoute, navigate, type Route } from "../router";
 import "../../styles/sidebar.css";
 import { supabase } from "../../utils/supabase";
-import { currentUser } from "../../utils/userDetails";
+import { currentUser, roleLabels } from "../../utils/userDetails";
 
 const tabs: { route: Route; label: string }[] = [
   { route: "reports", label: "Reports" },
   { route: "requests", label: "Requests" },
   { route: "approvals", label: "Approvals" },
+  { route: "tags", label: "Tags" },
   { route: "audit_log", label: "Audit Log" },
-  { route: "user_roles", label: "User Roles" },
+  { route: "user_roles", label: "Administration" },
 ];
 
 export function renderSidebar(el: HTMLElement, active: Route) {
+  const role = currentUser?.role;
   el.innerHTML = `
     <h1 class="brand">Breadcrumbs Report Manager</h1>
     <nav class="tabs">
       ${tabs
-        .filter(
-          (tab) =>
-            tab.route !== "approvals" ||
-            currentUser?.role === "manager" ||
-            currentUser?.role === "auditor",
-        )
+        .filter((tab) => canAccessRoute(tab.route, role))
         .map(
           (t) => `
         <button class="tab ${t.route === active ? "active" : ""}" data-route="${t.route}">
@@ -36,14 +33,17 @@ export function renderSidebar(el: HTMLElement, active: Route) {
     </footer>
   `;
 
-  //This only exists to capitalize the role name.
-  const role = currentUser!.role;
-  const displayRole = role.charAt(0).toUpperCase() + role.slice(1);
-
   el.querySelector(".user")!.textContent = [
     currentUser?.name,
-    displayRole,
-  ].join(" • ");
+    role && roleLabels[role],
+  ].filter(Boolean).join(" • ");
+
+  if (import.meta.env.DEV) {
+    const footer = el.querySelector("footer")!;
+    void import("./devAccountSwitcher").then(({ renderDevAccountSwitcher }) => {
+      if (footer.isConnected) renderDevAccountSwitcher(footer);
+    });
+  }
 
   //Logic for log out button
   const logoutButton = el.querySelector<HTMLButtonElement>(
