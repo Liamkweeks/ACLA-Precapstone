@@ -3,6 +3,7 @@ import { currentUser } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 
 import { loadManagedEmployees } from "../../utils/employees";
+import { broadcastRequestUpdate } from "../../utils/requestUpdates";
 import { navigate } from "../router";
 import { tagPicker } from "../components/TagPicker";
 
@@ -93,8 +94,10 @@ export function newRequestView(root: HTMLElement) {
     const description = form
       .querySelector<HTMLTextAreaElement>("#request-description")!
       .value.trim();
+    const employeeId = employeeSelect.value;
+    const tags = [...selectedTags];
 
-    if (!title || !employeeSelect.value) {
+    if (!title || !employeeId) {
       showFeedback("Enter a title and select an employee.");
       return;
     }
@@ -104,13 +107,26 @@ export function newRequestView(root: HTMLElement) {
     feedback.hidden = true;
 
     try {
-      const { error } = await supabase.rpc("create_tagged_request", {
+      let { error } = await supabase.rpc("create_tagged_request", {
         p_title: title,
-        p_assigned_to: employeeSelect.value,
+        p_assigned_to: employeeId,
         p_instructions: description || null,
-        p_tags: [...selectedTags],
+        p_tags: tags,
       });
 
+      if (error?.code === "PGRST202") {
+        if (tags.length > 1) {
+          showFeedback("Choose at most one tag for this request.");
+          return;
+        }
+        // The original request table stores one tag as text.
+        ({ error } = await supabase.from("request").insert({
+          report_title: title,
+          assigned_to: employeeId,
+          instructions: description || null,
+          tags: tags[0] ?? null,
+        }));
+      }
       if (error) {
         showFeedback(error.message);
         return;
@@ -119,6 +135,7 @@ export function newRequestView(root: HTMLElement) {
       form.reset();
       picker.reset();
       showFeedback("Request sent.");
+      void broadcastRequestUpdate();
     } catch {
       showFeedback("Could not send request.");
     } finally {

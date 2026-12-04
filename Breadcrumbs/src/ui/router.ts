@@ -5,10 +5,11 @@ import { requestsView } from "./screens/requests";
 import { newRequestView } from "./screens/newRequests";
 import { approvalsView } from "./screens/approvals";
 import { auditLogView } from "./screens/auditLog";
-import { userRolesView } from "./screens/userAndReports";
+import { userRolesView } from "./screens/adminPage";
 import { tagsView } from "./screens/tags";
 
 import { currentUser, type UserRole } from "../utils/userDetails";
+import { requestUpdateEvent, submissionUpdateEvent } from "../utils/requestUpdates";
 
 export type Route =
   | "login"
@@ -56,7 +57,47 @@ export function setSignedIn(loggedIn: boolean) {
   if (signedIn === loggedIn) return;
 
   signedIn = loggedIn;
+  if (!loggedIn) document.getElementById("request-notification")?.remove();
   navigate(loggedIn ? "reports" : "login");
+}
+
+export function showNewRequestNotification() {
+  showReportNotification(
+    requestUpdateEvent, "New report request received.", "View requests", "requests",
+  );
+}
+
+export function showNewSubmissionNotification() {
+  showReportNotification(
+    submissionUpdateEvent, "An employee submitted a report.", "View approvals", "approvals",
+  );
+}
+
+function showReportNotification(
+  event: string,
+  message: string,
+  actionLabel: string,
+  route: "requests" | "approvals",
+) {
+  document.getElementById("content")?.dispatchEvent(new Event(event));
+  if (document.getElementById("request-notification")) return;
+
+  const notification = document.createElement("aside");
+  notification.id = "request-notification";
+  notification.className = "request-notification";
+  notification.innerHTML = `
+    <p role="status">${message}</p>
+    <button class="btn-dark" type="button" data-view-${route}>${actionLabel}</button>
+    <button class="request-notification-dismiss" type="button">Dismiss</button>
+  `;
+  notification.querySelector(`[data-view-${route}]`)!.addEventListener("click", () => {
+    notification.remove();
+    if (!document.getElementById(`${route}-title`)) navigate(route);
+  });
+  notification.querySelector(".request-notification-dismiss")!.addEventListener("click", () => {
+    notification.remove();
+  });
+  document.body.append(notification);
 }
 
 export function navigate(route: Route) {

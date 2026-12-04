@@ -4,6 +4,10 @@
   min-height: 100%;
 }
 
+.reports-list-page {
+  container: reports-list / inline-size;
+}
+
 .reports-header {
   display: flex;
   flex-wrap: wrap;
@@ -35,6 +39,7 @@
 .reports-field {
   display: grid;
   gap: 4px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
 }
@@ -108,7 +113,6 @@
 
 .reports-table {
   width: 100%;
-  min-width: 640px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
@@ -120,9 +124,17 @@
   overflow-wrap: anywhere;
 }
 
+.reports-cell-label {
+  display: none;
+}
+
 .reports-table-header {
   background: var(--accent);
   color: var(--light-text);
+}
+
+.reports-table-header th {
+  overflow-wrap: normal;
 }
 
 .reports-name-column {
@@ -138,13 +150,12 @@
 }
 
 .reports-date-column {
-  width: 132px;
-  padding-right: 16px;
+  width: 108px;
   white-space: nowrap;
 }
 
 .reports-status-column {
-  width: 110px;
+  width: 104px;
   text-align: center;
 }
 
@@ -152,4 +163,58 @@
   padding: 20px 12px;
   text-align: center;
   color: var(--muted);
+}
+
+@container reports-list (max-width: 680px) {
+  .reports-table,
+  .reports-table tbody {
+    display: block;
+  }
+
+  .reports-table-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .reports-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+    gap: 12px 16px;
+    padding: 14px;
+  }
+
+  .reports-row:first-child {
+    border-top: 0;
+  }
+
+  .reports-row .reports-cell {
+    display: block;
+    width: auto;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .reports-cell-label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .reports-row .reports-cell:first-child {
+    grid-column: 1 / -1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .reports-row .reports-empty:first-child {
+    padding: 8px 0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 400;
+  }
 }

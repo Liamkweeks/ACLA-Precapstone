@@ -1,5 +1,6 @@
 import "../../styles/requests.css";
 import ReportCard from "../components/ReportCard";
+import { broadcastSubmissionUpdate, requestUpdateEvent } from "../../utils/requestUpdates";
 import { currentUser, loadUserDetails } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 
@@ -7,7 +8,7 @@ interface ReportRequest {
   id: string;
   reportType: string;
   requestedBy: string;
-  dueDate: string;
+  dueDate: string | null;
   instructions: string;
   submitted: boolean;
 }
@@ -22,6 +23,7 @@ const MAX_SIZE_MB = 25;
 export async function requestsView(root: HTMLElement) {
   let requests: ReportRequest[] = [];
   let selectedId: string | null = null;
+  let loadVersion = 0;
 
   root.innerHTML = /*html*/ `
     <section class="split-page" aria-labelledby="requests-title">
@@ -40,27 +42,37 @@ export async function requestsView(root: HTMLElement) {
   `;
 
   const status = root.querySelector<HTMLParagraphElement>(".requests-status")!;
-
-  try {
-    requests = (await getRequests()).filter((request) => !request.submitted);
-    selectedId = requests[0]?.id ?? null;
-  } catch (err) {
-    console.error("Failed to load requests:", err);
-    status.textContent = "Unable to load report requests.";
-    return;
-  }
-
-  if (requests.length === 0) {
-    status.textContent = "No report requests awaiting submission.";
-    return;
-  }
-
-  status.remove();
-
   const list = root.querySelector<HTMLDivElement>("#request-list")!;
   const card = root.querySelector<HTMLElement>("#submission-card")!;
-  renderList();
-  renderForm();
+
+  async function refreshRequests() {
+    const version = ++loadVersion;
+    try {
+      const loaded = await getRequests();
+      if (!root.isConnected || version !== loadVersion) return;
+
+      const knownIds = new Set(requests.map((request) => request.id));
+      const added = loaded.filter(
+        (request) => !request.submitted && !knownIds.has(request.id),
+      );
+      requests = [...added, ...requests];
+      status.hidden = true;
+
+      // Keep the selected request and any file or notes the employee is working on.
+      const firstSelection = selectedId === null && requests.length > 0;
+      if (firstSelection) selectedId = requests[0].id;
+      renderList();
+      if (firstSelection) void renderForm();
+    } catch (err) {
+      console.error("Failed to load requests:", err);
+      if (root.isConnected && version === loadVersion && !status.hidden) {
+        status.textContent = "Unable to load report requests.";
+      }
+    }
+  }
+
+  root.addEventListener(requestUpdateEvent, () => void refreshRequests());
+  void refreshRequests();
 
   function renderList() {
     const pendingRequests = requests.filter((request) => !request.submitted);
@@ -78,7 +90,7 @@ export async function requestsView(root: HTMLElement) {
           "request",
           true,
           escapeHtml(r.requestedBy),
-          new Date(r.dueDate),
+          r.dueDate ? new Date(r.dueDate) : null,
         )}
       </button>
     `,
@@ -235,6 +247,7 @@ export async function requestsView(root: HTMLElement) {
       }
 
       request.submitted = true;
+      void broadcastSubmissionUpdate();
       renderList();
       renderForm();
     });
@@ -289,7 +302,8 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function formatDate(iso: string) {
+function formatDate(iso: string | null) {
+  if (!iso) return "Not set";
   return new Date(iso).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -318,7 +332,8 @@ async function getRequests() {
       request_submission (request_submission_id)
       `,
     )
-    .eq("assigned_to", userId);
+    .eq("assigned_to", userId)
+    .order("created_at", { ascending: false });
   const { data, error } = requestObject;
   if (error) throw error;
   let requests: ReportRequest[] = [];

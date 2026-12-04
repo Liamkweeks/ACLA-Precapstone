@@ -1,6 +1,7 @@
 import { navigate } from '../router';
 import ReportBar, { formatReportDate } from '../components/ReportBar';
 import type { ReportRow, ReportStatus } from '../components/ReportBar';
+import { requestUpdateEvent, submissionUpdateEvent } from '../../utils/requestUpdates';
 import { currentUser } from '../../utils/userDetails';
 import { supabase } from '../../utils/supabase';
 import { tagPicker } from '../components/TagPicker';
@@ -18,7 +19,8 @@ interface ReportRequest {
   report_title: string | null;
   created_at: string;
   assignee: PersonName | null;
-  request_tags: { tag_name: string }[];
+  request_tags?: { tag_name: string }[];
+  tags?: string | null;
   request_submission: {
     submission_review: {
       review_status: ReportStatus;
@@ -27,7 +29,11 @@ interface ReportRequest {
   }[];
 }
 
-type ListedReport = ReportRow & { id?: string; tags?: Set<string> };
+type ListedReport = ReportRow & {
+  id?: string;
+  tags?: Set<string>;
+  canEditTags?: boolean;
+};
 
 const tagOrder = new Intl.Collator('en', {
   numeric: true,
@@ -88,7 +94,7 @@ export async function reportsView(root: HTMLElement) {
   let reports: ListedReport[] = loadsLiveReports ? [] : sampleReports;
   let loadMessage = loadsLiveReports ? 'Loading reports…' : '';
   root.innerHTML = /*html*/ `
-    <section class="reports-page" aria-labelledby="reports-title">
+    <section class="reports-page reports-list-page" aria-labelledby="reports-title">
       <header class="reports-header">
         <h1 class="reports-title" id="reports-title">Reports</h1>
         ${
@@ -130,9 +136,9 @@ export async function reportsView(root: HTMLElement) {
       ${isManager ? '<p id="report-tag-feedback" class="tag-status" role="status"></p>' : ''}
       <div class="reports-table-frame">
         <div class="reports-table-scroll">
-          <table class="reports-table" aria-labelledby="reports-title">
-            <thead class="reports-table-header">
-              <tr>
+          <table class="reports-table" role="table" aria-labelledby="reports-title">
+            <thead class="reports-table-header" role="rowgroup">
+              <tr role="row">
                 <th scope="col" class="reports-cell reports-name-column">Report name</th>
                 ${loadsLiveReports ? '<th scope="col" class="reports-cell">Tags</th>' : ''}
                 <th scope="col" class="reports-cell">Assigned to</th>
@@ -142,7 +148,7 @@ export async function reportsView(root: HTMLElement) {
                 <th scope="col" class="reports-cell reports-status-column">Status</th>
               </tr>
             </thead>
-            <tbody id="report-list"></tbody>
+            <tbody id="report-list" role="rowgroup"></tbody>
           </table>
         </div>
       </div>
@@ -156,12 +162,18 @@ export async function reportsView(root: HTMLElement) {
   `;
 
   const list = root.querySelector<HTMLTableSectionElement>('#report-list')!;
+  const columnLabels = Array.from(
+    root.querySelectorAll<HTMLTableCellElement>('.reports-table-header th'),
+    (heading) => heading.textContent,
+  );
   const search = root.querySelector<HTMLInputElement>('#report-search')!;
   const sort = root.querySelector<HTMLSelectElement>('#report-sort')!;
   const dialog = root.querySelector<HTMLDialogElement>('#report-tag-editor')!;
   const done = dialog.querySelector<HTMLButtonElement>('footer button')!;
   let editedReportId: string | undefined;
   let selectedTag: string | undefined;
+  let reportLoadVersion = 0;
+  let refreshOnClose = false;
 
   function renderList() {
     const term = search.value.trim().toLowerCase();
@@ -219,9 +231,11 @@ export async function reportsView(root: HTMLElement) {
     if (loadMessage || matchingReports.length === 0) {
       const row = list.insertRow();
       row.className = 'reports-row';
+      row.setAttribute('role', 'row');
       const cell = row.insertCell();
       cell.colSpan = loadsLiveReports ? 7 : 6;
       cell.className = 'reports-cell reports-empty';
+      cell.setAttribute('role', 'cell');
       cell.textContent =
         loadMessage ||
         (term ? 'No reports match your search.' : 'No reports yet.');
@@ -230,6 +244,7 @@ export async function reportsView(root: HTMLElement) {
 
     for (const { report, sortedTags } of rows) {
       const row = ReportBar(report);
+      row.setAttribute('role', 'row');
       if (report.id && report.tags) {
         const { id, tags } = report;
         const cell = row.insertCell(1);
@@ -238,14 +253,26 @@ export async function reportsView(root: HTMLElement) {
         summary.className = 'report-tags-summary';
         summary.textContent = sortedTags.join(', ') || '—';
 
-        const edit = document.createElement('button');
-        edit.className = 'tag-secondary';
-        edit.type = 'button';
-        edit.textContent = 'Edit tags';
-        edit.setAttribute('aria-label', `Edit tags for ${report.title}`);
-        edit.dataset.reportTags = id;
-        edit.addEventListener('click', () => openTags(id, report.title, tags));
-        cell.append(summary, edit);
+        cell.append(summary);
+        if (report.canEditTags) {
+          const edit = document.createElement('button');
+          edit.className = 'tag-secondary';
+          edit.type = 'button';
+          edit.textContent = 'Edit tags';
+          edit.setAttribute('aria-label', `Edit tags for ${report.title}`);
+          edit.dataset.reportTags = id;
+          edit.addEventListener('click', () => openTags(id, report.title, tags));
+          cell.append(edit);
+        }
+      }
+      for (const [index, cell] of Array.from(row.cells).entries()) {
+        cell.setAttribute('role', 'cell');
+        if (index === 0) continue;
+        const label = document.createElement('span');
+        label.className = 'reports-cell-label';
+        label.setAttribute('aria-hidden', 'true');
+        label.textContent = columnLabels[index];
+        cell.prepend(label);
       }
       list.append(row);
     }
@@ -283,6 +310,10 @@ export async function reportsView(root: HTMLElement) {
       `[data-report-tags="${CSS.escape(editedReportId ?? '')}"]`,
     );
     (edit ?? search).focus();
+    if (refreshOnClose) {
+      refreshOnClose = false;
+      void refreshReports();
+    }
   });
 
   if (loadsLiveReports) {
@@ -317,25 +348,78 @@ export async function reportsView(root: HTMLElement) {
   renderList();
 
   if (loadsLiveReports) {
+    root.addEventListener(isManager ? submissionUpdateEvent : requestUpdateEvent, () => {
+      if (dialog.open) refreshOnClose = true;
+      else void refreshReports();
+    });
+    await refreshReports();
+  }
+
+  async function refreshReports() {
+    const version = ++reportLoadVersion;
     try {
-      reports = await loadReports(employeeId);
+      const loaded = await loadReports(employeeId);
+      if (!root.isConnected || version !== reportLoadVersion) return;
+      if (dialog.open) {
+        refreshOnClose = true;
+        return;
+      }
+      reports = loaded;
       loadMessage = '';
     } catch (error) {
       console.error('Failed to load reports:', error);
-      loadMessage = 'Unable to load reports.';
+      if (!root.isConnected || version !== reportLoadVersion) return;
+      if (reports.length === 0) loadMessage = 'Unable to load reports.';
     }
     renderList();
   }
 }
 
 async function loadReports(employeeId?: string): Promise<ListedReport[]> {
+  let { data, error } = await queryReports(employeeId, 'request_tags(tag_name)');
+  if (error?.code === 'PGRST200' && error.message.includes('request_tags')) {
+    ({ data, error } = await queryReports(employeeId, 'tags'));
+  }
+  if (error) throw error;
+  if (!data) return [];
+
+  return data.map((request) => {
+    const submission = request.request_submission[0];
+    const review = submission?.submission_review[0];
+    const reviewStatus = submission
+      ? (review?.review_status ?? 'Pending')
+      : 'Sent';
+    const assignee = fullName(request.assignee);
+    const legacyTag = request.tags?.trim();
+    const tags = request.request_tags?.map(({ tag_name }) => tag_name) ??
+      (legacyTag ? [legacyTag] : []);
+
+    return {
+      id: request.request_id,
+      tags: new Set(tags),
+      canEditTags: request.request_tags !== undefined,
+      title: request.report_title || 'Untitled report',
+      status: employeeId ? employeeStatuses[reviewStatus] : reviewStatus,
+      date: new Date(request.created_at),
+      assignee,
+      submitter: submission ? assignee : '',
+      reviewer:
+        review && reviewStatus !== 'Pending' ? fullName(review.reviewer) : '',
+    };
+  });
+}
+
+function queryReports(
+  employeeId: string | undefined,
+  tagsColumn: 'request_tags(tag_name)' | 'tags',
+) {
   const query = supabase
     .from('request')
     .select<string, ReportRequest>(`
       request_id,
       report_title,
       created_at,
-      request_tags(tag_name),
+      ${tagsColumn},
       assignee:profiles!request_assigned_to_fkey(first_name, last_name),
       request_submission(
         submission_review(
@@ -361,31 +445,7 @@ async function loadReports(employeeId?: string): Promise<ListedReport[]> {
       referencedTable: 'request_submission.submission_review',
     })
     .limit(1, { referencedTable: 'request_submission.submission_review' });
-  const { data, error } = await (employeeId
-    ? query.eq('assigned_to', employeeId)
-    : query);
-  if (error) throw error;
-
-  return data.map((request) => {
-    const submission = request.request_submission[0];
-    const review = submission?.submission_review[0];
-    const reviewStatus = submission
-      ? (review?.review_status ?? 'Pending')
-      : 'Sent';
-    const assignee = fullName(request.assignee);
-
-    return {
-      id: request.request_id,
-      tags: new Set(request.request_tags.map(({ tag_name }) => tag_name)),
-      title: request.report_title || 'Untitled report',
-      status: employeeId ? employeeStatuses[reviewStatus] : reviewStatus,
-      date: new Date(request.created_at),
-      assignee,
-      submitter: submission ? assignee : '',
-      reviewer:
-        review && reviewStatus !== 'Pending' ? fullName(review.reviewer) : '',
-    };
-  });
+  return employeeId ? query.eq('assigned_to', employeeId) : query;
 }
 
 function fullName(person: PersonName | null): string {

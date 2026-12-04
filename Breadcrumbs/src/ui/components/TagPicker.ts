@@ -10,12 +10,8 @@ export function tagPicker(
     <div class="tag-picker">
       <div class="tag-picker-controls">
         <div class="tag-picker-field">
-          <label for="${root.id}-search">Search tags</label>
-          <input class="input-box" id="${root.id}-search" type="search" autocomplete="off" disabled>
-        </div>
-        <div class="tag-picker-field">
           <label for="${root.id}-choices">Available tags</label>
-          <select class="input-box" id="${root.id}-choices" disabled></select>
+          <select class="input-box tag-picker-choices" id="${root.id}-choices" disabled></select>
         </div>
         <button class="btn-dark" type="button" data-add-tag disabled>Add tag</button>
       </div>
@@ -24,7 +20,6 @@ export function tagPicker(
       <button class="btn-dark" type="button" data-retry-tags hidden>Retry</button>
     </div>
   `;
-  const search = root.querySelector<HTMLInputElement>('input')!;
   const choices = root.querySelector<HTMLSelectElement>('select')!;
   const add = root.querySelector<HTMLButtonElement>('[data-add-tag]')!;
   const retry = root.querySelector<HTMLButtonElement>('[data-retry-tags]')!;
@@ -34,17 +29,14 @@ export function tagPicker(
   let busy = false;
 
   function renderChoices() {
-    const term = search.value.trim().toLowerCase();
     const available = (tags ?? []).filter(
-      (tag) =>
-        tag.trim() && !selected.has(tag) && tag.toLowerCase().includes(term),
+      (tag) => tag.trim() && !selected.has(tag),
     );
     choices.replaceChildren(...available.map((tag) => new Option(tag, tag)));
-    search.disabled = !tags || busy;
     choices.disabled = busy || available.length === 0;
     add.disabled = choices.disabled;
     if (tags && available.length === 0) {
-      choices.add(new Option(term ? 'No matches' : 'No tags available'));
+      choices.add(new Option('No tags available'));
     }
   }
 
@@ -83,7 +75,9 @@ export function tagPicker(
       busy = false;
       renderChoices();
       renderSelected();
-      search.focus();
+      if (choices.disabled)
+        applied.querySelector<HTMLButtonElement>('button')?.focus();
+      else choices.focus();
     }
   }
 
@@ -103,12 +97,6 @@ export function tagPicker(
     }
   }
 
-  search.addEventListener('input', renderChoices);
-  search.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    if (!add.disabled) add.click();
-  });
   add.addEventListener('click', () => void changeTag(choices.value, true));
   retry.addEventListener('click', () => void populate());
   renderSelected();
@@ -117,7 +105,6 @@ export function tagPicker(
   return {
     reset() {
       selected.clear();
-      search.value = '';
       renderChoices();
       renderSelected();
     },

@@ -9,7 +9,7 @@ const tabs: { route: Route; label: string }[] = [
   { route: "approvals", label: "Approvals" },
   { route: "tags", label: "Tags" },
   { route: "audit_log", label: "Audit Log" },
-  { route: "user_roles", label: "User Admin" },
+  { route: "user_roles", label: "Administration" },
 ];
 
 export function renderSidebar(el: HTMLElement, active: Route) {

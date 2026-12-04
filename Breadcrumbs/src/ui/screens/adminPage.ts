@@ -46,7 +46,7 @@ export function userRolesView(root: HTMLElement) {
   root.innerHTML = /*html*/ `
     <section class="user-admin split-page" aria-labelledby="user-admin-title">
       <header class="user-admin-header">
-        <h1 id="user-admin-title">User Admin</h1>
+        <h1 id="user-admin-title">Administration</h1>
         <button class="btn-dark" id="new-account" type="button" disabled>Create account</button>
       </header>
       <p class="user-admin-feedback" id="account-feedback" role="status"></p>
@@ -216,7 +216,9 @@ export function userRolesView(root: HTMLElement) {
       }
       role.value = account?.role ?? (mode === 'create' ? 'employee' : '');
 
-      manager.add(new Option('Unassigned', ''));
+      manager.add(
+        new Option(mode === 'create' ? 'Select a manager' : 'Unassigned', ''),
+      );
       for (const candidate of accounts.filter(
         (user) => user.role === 'manager' && user.id !== account?.id,
       )) {
@@ -231,6 +233,7 @@ export function userRolesView(root: HTMLElement) {
       const showManager = () => {
         managerField.hidden = role.value !== 'employee';
         manager.disabled = managerField.hidden;
+        manager.required = mode === 'create' && role.value === 'employee';
       };
       role.addEventListener('change', showManager);
       showManager();

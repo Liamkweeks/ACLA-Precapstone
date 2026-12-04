@@ -27,6 +27,20 @@ class AccountError extends Error {
   }
 }
 
+function logAccountFailure(operation: string, error: unknown) {
+  if (error instanceof postgres.PostgresError) {
+    console.error(operation, {
+      code: error.code,
+      schema: error.schema_name,
+      table: error.table_name,
+      column: error.column_name,
+      constraint: error.constraint_name,
+    });
+  } else {
+    console.error(operation, error instanceof Error ? error.name : typeof error);
+  }
+}
+
 function textField(body: Body, key: string) {
   const value = body[key];
   if (typeof value !== 'string' || value.length > 320) {
@@ -106,6 +120,7 @@ async function saveDetails(
     `;
     if (!account) throw new AccountError('This account no longer exists.', 404);
 
+    // Changing an admin’s role must leave another admin.
     if (account.role === 'admin' && role !== 'admin') {
       const [otherAdmin] = await sql`
         select 1 from public.user_roles where role = 'admin' and user_id <> ${id} limit 1
@@ -117,6 +132,7 @@ async function saveDetails(
         );
     }
 
+    // Resolve employee assignments before changing their manager’s role.
     if (role !== 'manager') {
       const [report] = await sql`
         select 1 from public.employee e
@@ -166,30 +182,47 @@ async function saveDetails(
       `;
     }
 
-    if (role === 'employee') {
+    const updated = await sql`
+      update public.employee set managed_by = ${managerRowId} where user_id = ${id}
+    `;
+    if (role === 'employee' && updated.count === 0) {
       await sql`
-        insert into public.employee (user_id) select ${id}::uuid
-        where not exists (select 1 from public.employee where user_id = ${id})
+        insert into public.employee (user_id, managed_by) values (${id}, ${managerRowId})
       `;
     }
-    await sql`update public.employee set managed_by = ${managerRowId} where user_id = ${id}`;
   });
 }
 
 async function createAccount(body: Body) {
   const details = readDetails(body);
+  if (details.role === 'employee' && !details.managerId) {
+    throw new AccountError(
+      'Select a manager before creating an employee account.',
+    );
+  }
   const credentials = readSignIn(body, true);
   const { data, error } = await auth.admin.createUser({
     ...credentials,
     email_confirm: true,
   });
-  if (error) throw new AccountError(error.message, error.status ?? 400);
+  if (error) {
+    if (error.status && error.status >= 500) {
+      console.error('Supabase Auth account creation failed:', {
+        code: error.code,
+        status: error.status,
+      });
+    }
+    throw new AccountError(error.message, error.status ?? 400);
+  }
   if (!data.user)
     throw new AccountError('Supabase did not return the new account.', 502);
 
   try {
     await saveDetails(data.user.id, details);
   } catch (error) {
+    if (!(error instanceof AccountError))
+      logAccountFailure('Saving new account details failed:', error);
+
     // Roll back a new Auth account after a confirmed profile transaction failure.
     if (
       error instanceof AccountError ||
@@ -198,7 +231,17 @@ async function createAccount(body: Body) {
       const { error: rollbackError } = await auth.admin.deleteUser(
         data.user.id,
       );
-      if (!rollbackError) throw error;
+      if (!rollbackError) {
+        if (error instanceof AccountError) throw error;
+        throw new AccountError(
+          'The database rejected the account details. The incomplete sign-in account was removed.',
+          409,
+        );
+      }
+      console.error('New sign-in account cleanup failed:', {
+        code: rollbackError.code,
+        status: rollbackError.status,
+      });
     }
     throw new AccountError(
       'The sign-in account was created. Reload the user list to check or finish its profile.',
@@ -270,10 +313,7 @@ Deno.serve(async (request) => {
         { status: error.status, headers },
       );
     }
-    console.error(
-      'Admin account operation failed:',
-      error instanceof Error ? error.name : typeof error,
-    );
+    logAccountFailure('Admin account operation failed:', error);
     return Response.json(
       {
         message: 'Could not complete the account operation. Please try again.',

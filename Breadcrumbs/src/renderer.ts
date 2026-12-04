@@ -2,14 +2,27 @@ import "@fontsource/alegreya-sans/400.css";
 import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
 import "./styles/global.css";
-import { setSignedIn } from "./ui/router";
+import {
+  setSignedIn,
+  showNewRequestNotification,
+  showNewSubmissionNotification,
+} from "./ui/router";
+import { watchEmployeeRequests, watchManagerSubmissions } from "./utils/requestUpdates";
 import { supabase } from "./utils/supabase";
 import { loadUserDetails, setCurrentUserDetails } from "./utils/userDetails";
 import type { CurrentUser } from "./utils/userDetails";
 
 let activeUser: { id: string } | null = null;
+let stopWatchingUpdates: (() => Promise<void>) | undefined;
+let updatesCleanup = Promise.resolve();
 
 supabase.auth.onAuthStateChange((event, session) => {
+  if (session && activeUser?.id === session.user.id) return;
+  if (stopWatchingUpdates) {
+    updatesCleanup = stopWatchingUpdates();
+    stopWatchingUpdates = undefined;
+  }
+
   //Check if there is an active user session
   if (!session) {
     setCurrentUserDetails(null);
@@ -19,7 +32,6 @@ supabase.auth.onAuthStateChange((event, session) => {
   }
 
   const { id, email } = session.user;
-  if (activeUser?.id === id) return;
   if (activeUser) setSignedIn(false);
 
   const user: CurrentUser = {
@@ -43,5 +55,13 @@ supabase.auth.onAuthStateChange((event, session) => {
 
     setCurrentUserDetails(user);
     setSignedIn(true);
+    await updatesCleanup;
+    if (activeUser !== user) return;
+
+    if (user.role === "employee") {
+      stopWatchingUpdates = watchEmployeeRequests(id, showNewRequestNotification);
+    } else if (user.role === "manager") {
+      stopWatchingUpdates = watchManagerSubmissions(id, showNewSubmissionNotification);
+    }
   }, 0);
 });

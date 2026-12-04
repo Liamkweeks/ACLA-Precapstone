@@ -40,12 +40,23 @@ textarea {
 .app-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
 }
 
 #content {
   padding: 24px;
   overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .app-layout {
+    grid-template-columns: clamp(112px, 22vw, 180px) minmax(0, 1fr);
+  }
+
+  #content {
+    padding: 16px;
+  }
 }
 
 #content h2 {
@@ -117,6 +128,37 @@ textarea {
 #submit-button:hover,
 #approve-button:hover {
   background: var(--accent-hover);
+}
+
+.request-notification {
+  position: fixed;
+  z-index: 2;
+  inset: auto 16px 16px auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
+  font-size: 13px;
+}
+
+.request-notification p {
+  width: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+
+.request-notification-dismiss {
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
 }
 
 #cancel-button,
