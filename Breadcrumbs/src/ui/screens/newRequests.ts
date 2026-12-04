@@ -3,7 +3,6 @@ import { currentUser } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 
 import { loadManagedEmployees } from "../../utils/employees";
-import { broadcastRequestUpdate } from "../../utils/requestUpdates";
 import { navigate } from "../router";
 import { tagPicker } from "../components/TagPicker";
 
@@ -115,16 +114,16 @@ export function newRequestView(root: HTMLElement) {
       });
 
       if (error?.code === "PGRST202") {
-        if (tags.length > 1) {
-          showFeedback("Choose at most one tag for this request.");
+        if (tags.length > 0) {
+          showFeedback(
+            "The server could not find the tagged request function. Ask an administrator to check the shared report tags setup.",
+          );
           return;
         }
-        // The original request table stores one tag as text.
         ({ error } = await supabase.from("request").insert({
           report_title: title,
           assigned_to: employeeId,
           instructions: description || null,
-          tags: tags[0] ?? null,
         }));
       }
       if (error) {
@@ -135,7 +134,6 @@ export function newRequestView(root: HTMLElement) {
       form.reset();
       picker.reset();
       showFeedback("Request sent.");
-      void broadcastRequestUpdate();
     } catch {
       showFeedback("Could not send request.");
     } finally {

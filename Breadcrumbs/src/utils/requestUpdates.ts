@@ -1,59 +1,20 @@
-import { supabase } from "./supabase";
+import { supabase } from './supabase';
 
-export const requestUpdateEvent = "employee-requests-updated";
-export const submissionUpdateEvent = "manager-submissions-updated";
+export const requestUpdateEvent = 'employee-requests-updated';
+export const submissionUpdateEvent = 'manager-submissions-updated';
 
-const topic = "request-updates";
-const pollInterval = 5_000;
+export type ReportNotificationKind = 'request-created' | 'report-submitted';
 
-export function broadcastRequestUpdate() {
-  return broadcastUpdate("request-created");
-}
-
-export function broadcastSubmissionUpdate() {
-  return broadcastUpdate("report-submitted");
-}
-
-async function broadcastUpdate(event: string) {
-  try {
-    // Recipients use RLS-filtered reads. The signal carries no request or submission data.
-    await supabase.channel(topic).httpSend(event, {}, { timeout: 2_000 });
-  } catch {
-    // Recipients can still pick up the update on their next poll.
-  }
-}
-
-export function watchEmployeeRequests(userId: string, onNewRequest: () => void) {
-  return watchUpdates("request-created", async () => {
-    const { data, error } = await supabase
-      .from("request")
-      .select("request_id")
-      .eq("assigned_to", userId)
-      .order("created_at", { ascending: false })
-      .order("request_id", { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    return data.map(({ request_id }) => request_id);
-  }, onNewRequest);
-}
-
-export function watchManagerSubmissions(userId: string, onNewSubmission: () => void) {
-  return watchUpdates("report-submitted", async () => {
-    const { data, error } = await supabase
-      .from("request_submission")
-      .select("request_submission_id, request!inner(created_by)")
-      .eq("request.created_by", userId)
-      .order("submitted_at", { ascending: false, nullsFirst: false })
-      .order("request_submission_id", { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    return data.map(({ request_submission_id }) => request_submission_id);
-  }, onNewSubmission);
-}
-
-function watchUpdates(event: string, loadIds: () => Promise<string[]>, onNew: () => void) {
-  const seen = new Set<string>();
-  let initialized = false;
+export function watchReportNotifications(
+  userId: string,
+  kind: ReportNotificationKind,
+  onChange: (
+    count: number,
+    hasNew: boolean,
+    acknowledge: () => Promise<void>,
+  ) => void,
+) {
+  let unread: string[] = [];
   let stopped = false;
   let checking = false;
   let checkAgain = false;
@@ -67,15 +28,30 @@ function watchUpdates(event: string, loadIds: () => Promise<string[]>, onNew: ()
 
     checking = true;
     try {
-      const ids = await loadIds();
-      if (stopped) return;
+      const { data, error } = await supabase
+        .from('request_notifications')
+        .select('id')
+        .eq('recipient_id', userId)
+        .eq('kind', kind)
+        .eq('is_read', false)
+        .order('created_at')
+        .order('id')
+        .limit(50);
+      if (error) throw error;
 
-      const hasNew = ids.some((id) => !seen.has(id));
-      for (const id of ids) seen.add(id);
-      if (initialized && hasNew) onNew();
-      initialized = true;
+      const ids = data.map(({ id }) => id);
+      if (
+        stopped ||
+        (ids.length === unread.length &&
+          ids.every((id, index) => id === unread[index]))
+      ) {
+        return;
+      }
+      const hasNew = ids.some((id) => !unread.includes(id));
+      unread = ids;
+      onChange(ids.length, hasNew, () => acknowledge(ids));
     } catch (error) {
-      console.debug("Could not check report updates:", error);
+      console.debug('Could not load report notifications:', error);
     } finally {
       checking = false;
       if (checkAgain) {
@@ -85,13 +61,39 @@ function watchUpdates(event: string, loadIds: () => Promise<string[]>, onNew: ()
     }
   }
 
-  const channel = supabase.channel(topic);
-  channel.on("broadcast", { event }, () => void check());
+  async function acknowledge(ids: string[]) {
+    if (stopped) return;
+    const { error } = await supabase
+      .from('request_notifications')
+      .update({ is_read: true })
+      .eq('recipient_id', userId)
+      .eq('is_read', false)
+      .in('id', ids);
+    if (error) throw error;
+    void check();
+  }
+
+  const channel = supabase.channel(`request-notifications:${userId}`);
+  const filter = {
+    schema: 'public',
+    table: 'request_notifications',
+    filter: `recipient_id=eq.${userId}`,
+  };
+  channel.on(
+    'postgres_changes',
+    { ...filter, event: 'INSERT' },
+    () => void check(),
+  );
+  channel.on(
+    'postgres_changes',
+    { ...filter, event: 'UPDATE' },
+    () => void check(),
+  );
   channel.subscribe((status) => {
-    if (status === "SUBSCRIBED") void check();
+    if (status === 'SUBSCRIBED') void check();
   });
 
-  const timer = window.setInterval(() => void check(), pollInterval);
+  const timer = window.setInterval(() => void check(), 5_000);
   void check();
 
   return async () => {
@@ -100,7 +102,7 @@ function watchUpdates(event: string, loadIds: () => Promise<string[]>, onNew: ()
     try {
       await supabase.removeChannel(channel);
     } catch (error) {
-      console.debug("Could not disconnect request updates:", error);
+      console.debug('Could not disconnect report notifications:', error);
     }
   };
 }

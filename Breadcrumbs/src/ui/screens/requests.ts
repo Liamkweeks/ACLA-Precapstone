@@ -1,6 +1,6 @@
 import "../../styles/requests.css";
 import ReportCard from "../components/ReportCard";
-import { broadcastSubmissionUpdate, requestUpdateEvent } from "../../utils/requestUpdates";
+import { requestUpdateEvent } from "../../utils/requestUpdates";
 import { currentUser, loadUserDetails } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
 
@@ -247,7 +247,6 @@ export async function requestsView(root: HTMLElement) {
       }
 
       request.submitted = true;
-      void broadcastSubmissionUpdate();
       renderList();
       renderForm();
     });

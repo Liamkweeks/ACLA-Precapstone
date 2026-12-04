@@ -2,12 +2,8 @@ import "@fontsource/alegreya-sans/400.css";
 import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
 import "./styles/global.css";
-import {
-  setSignedIn,
-  showNewRequestNotification,
-  showNewSubmissionNotification,
-} from "./ui/router";
-import { watchEmployeeRequests, watchManagerSubmissions } from "./utils/requestUpdates";
+import { renderReportNotifications, setSignedIn } from "./ui/router";
+import { watchReportNotifications } from "./utils/requestUpdates";
 import { supabase } from "./utils/supabase";
 import { loadUserDetails, setCurrentUserDetails } from "./utils/userDetails";
 import type { CurrentUser } from "./utils/userDetails";
@@ -58,10 +54,16 @@ supabase.auth.onAuthStateChange((event, session) => {
     await updatesCleanup;
     if (activeUser !== user) return;
 
-    if (user.role === "employee") {
-      stopWatchingUpdates = watchEmployeeRequests(id, showNewRequestNotification);
-    } else if (user.role === "manager") {
-      stopWatchingUpdates = watchManagerSubmissions(id, showNewSubmissionNotification);
+    if (user.role === "employee" || user.role === "manager") {
+      const kind =
+        user.role === "employee" ? "request-created" : "report-submitted";
+      stopWatchingUpdates = watchReportNotifications(
+        id,
+        kind,
+        (count, hasNew, acknowledge) => {
+          renderReportNotifications(kind, count, hasNew, acknowledge);
+        },
+      );
     }
   }, 0);
 });

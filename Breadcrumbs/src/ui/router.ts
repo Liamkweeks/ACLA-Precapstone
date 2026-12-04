@@ -9,7 +9,11 @@ import { userRolesView } from "./screens/adminPage";
 import { tagsView } from "./screens/tags";
 
 import { currentUser, type UserRole } from "../utils/userDetails";
-import { requestUpdateEvent, submissionUpdateEvent } from "../utils/requestUpdates";
+import {
+  requestUpdateEvent,
+  submissionUpdateEvent,
+  type ReportNotificationKind,
+} from "../utils/requestUpdates";
 
 export type Route =
   | "login"
@@ -61,42 +65,68 @@ export function setSignedIn(loggedIn: boolean) {
   navigate(loggedIn ? "reports" : "login");
 }
 
-export function showNewRequestNotification() {
-  showReportNotification(
-    requestUpdateEvent, "New report request received.", "View requests", "requests",
-  );
-}
+const reportNotifications = {
+  "request-created": {
+    event: requestUpdateEvent,
+    single: "New report request received.",
+    multiple: "You have new report requests.",
+    actionLabel: "View requests",
+    route: "requests",
+  },
+  "report-submitted": {
+    event: submissionUpdateEvent,
+    single: "An employee submitted a report.",
+    multiple: "Employees submitted new reports.",
+    actionLabel: "View approvals",
+    route: "approvals",
+  },
+} as const;
 
-export function showNewSubmissionNotification() {
-  showReportNotification(
-    submissionUpdateEvent, "An employee submitted a report.", "View approvals", "approvals",
-  );
-}
-
-function showReportNotification(
-  event: string,
-  message: string,
-  actionLabel: string,
-  route: "requests" | "approvals",
+export function renderReportNotifications(
+  kind: ReportNotificationKind,
+  count: number,
+  hasNew: boolean,
+  acknowledge: () => Promise<void>,
 ) {
-  document.getElementById("content")?.dispatchEvent(new Event(event));
-  if (document.getElementById("request-notification")) return;
+  const { event, single, multiple, actionLabel, route } =
+    reportNotifications[kind];
+  if (hasNew) document.getElementById("content")?.dispatchEvent(new Event(event));
+  document.getElementById("request-notification")?.remove();
+  if (!count) return;
 
+  const user = currentUser;
   const notification = document.createElement("aside");
   notification.id = "request-notification";
   notification.className = "request-notification";
   notification.innerHTML = `
-    <p role="status">${message}</p>
-    <button class="btn-dark" type="button" data-view-${route}>${actionLabel}</button>
+    <p role="status">${count === 1 ? single : multiple}</p>
+    <button class="btn-dark" type="button">${actionLabel}</button>
     <button class="request-notification-dismiss" type="button">Dismiss</button>
   `;
-  notification.querySelector(`[data-view-${route}]`)!.addEventListener("click", () => {
-    notification.remove();
-    if (!document.getElementById(`${route}-title`)) navigate(route);
-  });
-  notification.querySelector(".request-notification-dismiss")!.addEventListener("click", () => {
-    notification.remove();
-  });
+  const [view, dismiss] =
+    notification.querySelectorAll<HTMLButtonElement>("button");
+  const status = notification.querySelector("[role=status]")!;
+
+  async function markRead(open: boolean) {
+    view.disabled = dismiss.disabled = true;
+    try {
+      await acknowledge();
+      notification.remove();
+      if (
+        open &&
+        currentUser === user &&
+        !document.getElementById(`${route}-title`)
+      ) {
+        navigate(route);
+      }
+    } catch {
+      status.textContent = "Could not mark notifications as read. Try again.";
+      view.disabled = dismiss.disabled = false;
+    }
+  }
+
+  view.addEventListener("click", () => void markRead(true));
+  dismiss.addEventListener("click", () => void markRead(false));
   document.body.append(notification);
 }
 
