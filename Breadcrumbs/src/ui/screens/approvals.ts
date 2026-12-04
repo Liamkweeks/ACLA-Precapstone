@@ -3,6 +3,7 @@ import { formatReportDate } from "../components/ReportBar";
 import type { ReportStatus } from "../components/ReportBar";
 import { addReportBackButton } from "../router";
 import { escapeHtml } from "./requests";
+import { getReportFileExtension, openReportFileChannel, REPORT_FILE_EXTENSIONS } from "../../utils/reportFiles";
 import { submissionUpdateEvent } from "../../utils/requestUpdates";
 import { currentUser } from "../../utils/userDetails";
 import { supabase } from "../../utils/supabase";
@@ -194,7 +195,7 @@ export async function approvalsView(root: HTMLElement, submissionId?: string) {
       <div class="review-info-file">
         <div id="review-info-file-info">
           <span>${file ? escapeHtml(file.name) : "No file attached"}</span>
-          ${file ? `<span>${escapeHtml(file.type.toUpperCase())}${uploaded}</span>` : ""}
+          ${file ? `<span>${escapeHtml(reportFileType(file))}${uploaded}</span>` : ""}
         </div>
         ${file?.path ? `<div class="approval-file-actions">
           <button type="button" class="file-button" id="open-report-file">Open file</button>
@@ -268,7 +269,13 @@ export async function approvalsView(root: HTMLElement, submissionId?: string) {
       const { data, error } = await supabase.storage
         .from("report_files")
         .download(file.path);
-      if (error) throw error;
+      if (error) {
+        console.error("Could not retrieve report attachment:", error);
+        feedback.textContent = action === "open"
+          ? "Could not retrieve this attachment from storage. Please try again."
+          : "Could not download the report file. Please try again.";
+        return;
+      }
       if (!root.isConnected || currentUser !== user) return;
 
       if (action === "open") {
@@ -294,9 +301,13 @@ export async function approvalsView(root: HTMLElement, submissionId?: string) {
       feedback.textContent = "";
     } catch (error) {
       console.error(`Could not ${action} report file:`, error);
-      feedback.textContent = action === "open"
-        ? "Breadcrumbs could not retrieve or prepare this attachment. Please try again."
-        : "Could not download the report file. Please try again.";
+      if (error instanceof Error && error.message.includes(`No handler registered for '${openReportFileChannel}'`)) {
+        feedback.textContent = "Restart Breadcrumbs to finish updating Open file.";
+      } else {
+        feedback.textContent = action === "open"
+          ? "Breadcrumbs could not prepare this attachment for your desktop app."
+          : "Could not download the report file. Please try again.";
+      }
     } finally {
       open.disabled = download.disabled = false;
     }
@@ -344,6 +355,11 @@ export async function approvalsView(root: HTMLElement, submissionId?: string) {
     }
     if (alreadyReviewed && root.isConnected) await refreshApprovals();
   }
+}
+
+function reportFileType(file: ReportFile) {
+  const extension = getReportFileExtension(file.name);
+  return (REPORT_FILE_EXTENSIONS.includes(extension) ? extension : file.type).toUpperCase();
 }
 
 async function getApprovals({ id, role }: NonNullable<typeof currentUser>) {

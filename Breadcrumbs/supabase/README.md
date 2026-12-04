@@ -72,6 +72,10 @@ Apply [`20261204091051_report_reviews_and_unique_submissions.sql`](migrations/20
 
 Managers open attachments and record a decision for requests they created. The database records the manager, decision time, and optional notes. Apply [`20261204100617_auditor_admin_report_access.sql`](migrations/20261204100617_auditor_admin_report_access.sql) to let auditors and administrators read requests, submissions, and attached files at every report status. Breadcrumbs retrieves private attachments through authenticated Storage requests.
 
+## Audit Log
+
+Apply [`20261204101516_report_audit_log.sql`](migrations/20261204101516_report_audit_log.sql) after the report and tag migrations. Auditors and administrators can search and filter report activity. The migration includes existing requests, submissions, and decisions that have timestamps. It records report removals and tag changes from deployment onward. For older submissions, it uses the report's assigned employee as the submitter.
+
 ## Report notifications
 
 To deploy notifications while deferring shared tags, run only [`20261203000000_request_notifications.sql`](migrations/20261203000000_request_notifications.sql) in the Supabase SQL Editor. It works with the original request and submission tables. Leave `20261202000300_global_report_tags.sql` pending. A `supabase db push` can apply other pending migrations, including shared tags. If you track deployments with the CLI, record version `20261203000000` as applied after the SQL succeeds. [Supabase migration tracking](https://supabase.com/docs/guides/deployment/database-migrations)

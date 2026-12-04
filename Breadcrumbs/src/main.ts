@@ -19,11 +19,15 @@ if (started) {
 const rendererUrl = new URL(
   MAIN_WINDOW_VITE_DEV_SERVER_URL ||
     pathToFileURL(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`)).href,
-).href;
+);
 const temporaryReports = new Set<string>();
 
 ipcMain.handle(openReportFileChannel, async (event, filename: unknown, bytes: unknown) => {
-  if (event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== rendererUrl) {
+  const frame = event.senderFrame;
+  const senderUrl = frame ? URL.parse(frame.url) : null;
+  if (frame !== event.sender.mainFrame || !senderUrl ||
+    senderUrl.protocol !== rendererUrl.protocol || senderUrl.host !== rendererUrl.host ||
+    senderUrl.pathname !== rendererUrl.pathname) {
     throw new Error('Untrusted attachment request.');
   }
 
@@ -77,7 +81,7 @@ const createWindow = () => {
     },
   });
 
-  mainWindow.loadURL(rendererUrl);
+  mainWindow.loadURL(rendererUrl.href);
 
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
