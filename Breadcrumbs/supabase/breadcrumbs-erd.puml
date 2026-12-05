@@ -1,0 +1,186 @@
+@startuml Breadcrumbs_ERD
+title Breadcrumbs data model
+
+hide circle
+hide empty members
+skinparam linetype ortho
+skinparam shadowing false
+
+package "Accounts and assignments" {
+  entity "auth.users" as auth_user <<Supabase managed>> {
+    * id : uuid <<PK>>
+    --
+    email : varchar
+    email_confirmed_at : timestamptz
+  }
+
+  entity "profiles" as profile {
+    * user_id : uuid <<PK, FK>>
+    --
+    * created_at : timestamptz
+    first_name : text
+    last_name : text
+  }
+
+  entity "user_roles" as user_role {
+    * user_id : uuid <<PK, FK>>
+    --
+    * role : text
+  }
+
+  entity manager {
+    * manager_id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+  }
+
+  entity employee {
+    * employee_id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * managed_by : uuid <<FK>>
+  }
+}
+
+package "Reports and files" {
+  entity "request" as report_request {
+    * request_id : uuid <<PK>>
+    --
+    * created_at : timestamptz
+    created_by : uuid <<FK>>
+    assigned_to : uuid <<FK>>
+    report_title : text
+    instructions : text
+    due_at : timestamptz
+    tags : text <<legacy>>
+  }
+
+  entity "request_submission" as submission {
+    * request_submission_id : uuid <<PK>>
+    --
+    * request_id : uuid <<FK, UQ>>
+    file_id : uuid <<FK>>
+    submitted_at : timestamptz
+    notes : text
+  }
+
+  entity "submission_review" as review {
+    * submission_review_id : uuid <<PK>>
+    --
+    * request_submission_id : uuid <<FK>>
+    reviewer_id : uuid <<FK>>
+    * review_status : text
+    reviewed_at : timestamptz
+    reviewer_notes : text
+  }
+
+  entity "file" as report_file {
+    * file_id : uuid <<PK>>
+    --
+    * name : text
+    * file_type : text
+    * date_created : date
+    * file_path : text <<UQ>>
+  }
+
+  entity "storage.objects" as stored_object <<Supabase managed>> {
+    * id : uuid <<PK>>
+    --
+    bucket_id : text
+    name : text
+    owner_id : text
+  }
+}
+
+package "Shared tags" {
+  entity "tags" as tag {
+    * tag_name : text <<PK>>
+    --
+    * tag_scope : text
+  }
+
+  entity "request_tags" as request_tag {
+    * request_id : uuid <<PK, FK>>
+    * tag_name : text <<PK, FK>>
+  }
+
+  entity "file_tags" as file_tag {
+    * file_tags_id : uuid <<PK>>
+    --
+    * file_id : uuid <<FK>>
+    * tag_name : text <<FK>>
+  }
+}
+
+package "Notifications and audit history" {
+  entity "request_notifications" as notification {
+    * id : uuid <<PK>>
+    --
+    * recipient_id : uuid <<FK>>
+    * request_id : uuid <<FK>>
+    submission_id : uuid <<FK>>
+    * kind : text
+    * created_at : timestamptz
+    * is_read : boolean
+  }
+
+  entity "private.request_notification_emails" as email_job {
+    * notification_id : uuid <<PK, FK>>
+    --
+    * attempts : integer
+    * next_attempt_at : timestamptz
+    first_attempt_at : timestamptz
+    sent_at : timestamptz
+    failed_at : timestamptz
+    last_error : text
+  }
+
+  entity "report_audit_events" as audit_event {
+    * event_id : bigint <<PK>>
+    --
+    * report_id : uuid
+    * report_title : text
+    * action : text
+    actor_id : uuid
+    actor_name : text
+    detail : text
+    * occurred_at : timestamptz
+  }
+}
+
+auth_user ||--o| profile
+profile ||--o| user_role
+profile ||--o{ manager
+profile ||--o{ employee
+manager ||--o{ employee : manages
+
+profile |o--o{ report_request : creates
+profile |o--o{ report_request : is assigned
+report_request ||--o| submission
+report_file |o--o{ submission
+submission ||--o{ review
+profile |o--o{ review : reviews
+
+report_request ||--o{ request_tag
+tag ||--o{ request_tag
+report_file ||--o{ file_tag
+tag ||--o{ file_tag
+
+auth_user ||--o{ notification : receives
+report_request ||--o{ notification
+submission |o--o{ notification
+notification ||--o| email_job
+
+report_file .. stored_object : object path
+report_request .. audit_event : historical report ID
+
+legend bottom
+  Unqualified table names are in public.
+  * required column    PK primary key    FK foreign key    UQ unique
+  Solid lines show foreign keys. Dotted lines show application-level links.
+  Supabase-managed tables show only relevant columns.
+  In the report_files bucket, file.file_path matches storage.objects.name.
+  A submission can have one final decision and one review notification.
+  Audit events retain report and actor snapshots after the source records are deleted.
+endlegend
+@enduml

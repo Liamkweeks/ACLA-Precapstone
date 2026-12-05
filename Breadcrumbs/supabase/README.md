@@ -58,6 +58,8 @@ The migration imports each existing nonblank request tag value as one tag becaus
 
 In **Reports → Submit Request**, managers can add multiple tags from the shared catalog. The `create_tagged_request` function saves the request and its `request_tags` rows in one transaction. After an employee submits a file, `request_submission` links that file to the same request, so its report tags are available through the request ID.
 
+Apply [`20261205195413_request_due_date.sql`](migrations/20261205195413_request_due_date.sql) after the shared report tags migration to support the optional due date on the New Request form.
+
 If New Request reports that the server couldn’t find the request submission function, check it in the Supabase SQL Editor.
 
 ```sql
@@ -80,9 +82,9 @@ Apply [`20261204101516_report_audit_log.sql`](migrations/20261204101516_report_a
 
 To deploy notifications while deferring shared tags, run only [`20261203000000_request_notifications.sql`](migrations/20261203000000_request_notifications.sql) in the Supabase SQL Editor. It works with the original request and submission tables. Leave `20261202000300_global_report_tags.sql` pending. A `supabase db push` can apply other pending migrations, including shared tags. If you track deployments with the CLI, record version `20261203000000` as applied after the SQL succeeds. [Supabase migration tracking](https://supabase.com/docs/guides/deployment/database-migrations)
 
-A new request alerts the assigned employee, and a report submission by that employee alerts the manager who created the request. The app shows unread alerts at sign-in and refreshes them through Realtime and polling. **View requests**, **View approvals**, and **Dismiss** mark the displayed alerts as read across sessions. Alerts start with activity after the migration.
+A new request alerts the assigned employee, and a report submission by that employee alerts the manager who created the request. Final approval or rejection alerts the assigned employee, who can open the decision and reviewer notes from the alert or from Reports. Deploy the updated worker and apply [`20261205200659_employee_review_notifications.sql`](migrations/20261205200659_employee_review_notifications.sql) after the notifications and report reviews migrations to enable decision alerts for future reviews. The app shows unread alerts at sign-in and refreshes them through Realtime and polling. Opening or dismissing an alert marks it as read across sessions.
 
-The database queues an email alongside each in-app alert. The worker sends through the Gmail API from a Gmail account your team controls. It uses the recipient's confirmed Supabase Auth email and directs them to Requests or Approvals in Breadcrumbs. Report content stays in the app. [Gmail sending API](https://developers.google.com/workspace/gmail/api/guides/sending)
+The database queues an email alongside each in-app alert. The worker sends through the Gmail API to the recipient's confirmed Supabase Auth email. Notification emails use the report title as the subject and include the request instructions and due date when available. Submission emails include the submission notes and attach the file from the private `report_files` bucket when available. When the attachment is unavailable or exceeds the email size limit, the message directs the recipient to the submission in Breadcrumbs. Decision emails include the result and any reviewer notes. [Gmail sending API](https://developers.google.com/workspace/gmail/api/guides/sending)
 
 ### Enable email delivery
 
@@ -90,12 +92,12 @@ The database queues an email alongside each in-app alert. The worker sends throu
 2. In [Google's OAuth 2.0 Playground](https://developers.google.com/oauthplayground/), open the settings gear, choose **Use your own OAuth credentials**, and enter that client ID and secret. Authorize `https://www.googleapis.com/auth/gmail.send` while signed in as the sender. Click **Exchange authorization code for tokens** and copy the **Refresh token**. External Google OAuth apps in **Testing** get refresh tokens that expire after seven days. Use this setup for a short demo and review Google's publishing and verification requirements for ongoing use. [Google refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
 3. As a Supabase Owner or Administrator, add these values in **Edge Functions → Secrets**. `SUPABASE_DB_URL` is supplied by Supabase. [Supabase production secrets](https://supabase.com/docs/guides/functions/secrets#production-secrets)
 
-   | Secret name | Value |
-   | --- | --- |
-   | `GMAIL_OAUTH_CLIENT_ID` | The client ID from Google Cloud. |
-   | `GMAIL_OAUTH_CLIENT_SECRET` | The client secret from the same Google OAuth client. |
-   | `GMAIL_OAUTH_REFRESH_TOKEN` | The **Refresh token** from the OAuth Playground. |
-   | `NOTIFICATION_FROM_EMAIL` | The bare Gmail address that approved access, such as `your-account@gmail.com`. |
+   | Secret name                  | Value                                                                                                           |
+   | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+   | `GMAIL_OAUTH_CLIENT_ID`      | The client ID from Google Cloud.                                                                                |
+   | `GMAIL_OAUTH_CLIENT_SECRET`  | The client secret from the same Google OAuth client.                                                            |
+   | `GMAIL_OAUTH_REFRESH_TOKEN`  | The **Refresh token** from the OAuth Playground.                                                                |
+   | `NOTIFICATION_FROM_EMAIL`    | The bare Gmail address that approved access, such as `your-account@gmail.com`.                                  |
    | `NOTIFICATION_WORKER_SECRET` | The existing `notification_worker_secret` value from Supabase Vault, or a long random secret for a new project. |
 
 4. Deploy the worker from `Breadcrumbs`.

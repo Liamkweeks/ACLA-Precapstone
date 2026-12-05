@@ -37,7 +37,10 @@ function logAccountFailure(operation: string, error: unknown) {
       constraint: error.constraint_name,
     });
   } else {
-    console.error(operation, error instanceof Error ? error.name : typeof error);
+    console.error(
+      operation,
+      error instanceof Error ? error.name : typeof error,
+    );
   }
 }
 

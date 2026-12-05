@@ -18,48 +18,77 @@ if (started) {
 
 const rendererUrl = new URL(
   MAIN_WINDOW_VITE_DEV_SERVER_URL ||
-    pathToFileURL(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`)).href,
+    pathToFileURL(
+      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
+    ).href,
 );
 const temporaryReports = new Set<string>();
 
-ipcMain.handle(openReportFileChannel, async (event, filename: unknown, bytes: unknown) => {
-  const frame = event.senderFrame;
-  const senderUrl = frame ? URL.parse(frame.url) : null;
-  if (frame !== event.sender.mainFrame || !senderUrl ||
-    senderUrl.protocol !== rendererUrl.protocol || senderUrl.host !== rendererUrl.host ||
-    senderUrl.pathname !== rendererUrl.pathname) {
-    throw new Error('Untrusted attachment request.');
-  }
+ipcMain.handle(
+  openReportFileChannel,
+  async (event, filename: unknown, bytes: unknown) => {
+    const frame = event.senderFrame;
+    const senderUrl = frame ? URL.parse(frame.url) : null;
+    if (
+      frame !== event.sender.mainFrame ||
+      !senderUrl ||
+      senderUrl.protocol !== rendererUrl.protocol ||
+      senderUrl.host !== rendererUrl.host ||
+      senderUrl.pathname !== rendererUrl.pathname
+    ) {
+      throw new Error('Untrusted attachment request.');
+    }
 
-  const extension = typeof filename === 'string' ? getReportFileExtension(filename) : '';
-  if (typeof filename !== 'string' || !REPORT_FILE_EXTENSIONS.includes(extension) ||
-    !(bytes instanceof ArrayBuffer) || bytes.byteLength > REPORT_FILE_MAX_MB * 1024 * 1024) {
-    throw new Error('Unsupported report attachment.');
-  }
+    const extension =
+      typeof filename === 'string' ? getReportFileExtension(filename) : '';
+    if (
+      typeof filename !== 'string' ||
+      !REPORT_FILE_EXTENSIONS.includes(extension) ||
+      !(bytes instanceof ArrayBuffer) ||
+      bytes.byteLength > REPORT_FILE_MAX_MB * 1024 * 1024
+    ) {
+      throw new Error('Unsupported report attachment.');
+    }
 
-  const title = path.win32.parse(filename).name
-    .replace(/[^\p{L}\p{N} ._()-]/gu, '_').slice(0, 48).trim();
-  const folder = await mkdtemp(path.join(app.getPath('temp'), 'breadcrumbs-report-'));
-  temporaryReports.add(folder);
-  const reportPath = path.join(folder, `Report - ${title || 'attachment'}.${extension}`);
-  let opened = false;
-  try {
-    await writeFile(reportPath, new Uint8Array(bytes), { flag: 'wx', mode: 0o600 });
-    const error = await shell.openPath(reportPath);
-    opened = !error;
-    if (error) console.error('Default application could not open the report file:', error);
-    return opened;
-  } finally {
-    if (!opened) {
-      try {
-        await rm(folder, { recursive: true, force: true });
-        temporaryReports.delete(folder);
-      } catch {
-        // Retry cleanup when Breadcrumbs quits.
+    const title = path.win32
+      .parse(filename)
+      .name.replace(/[^\p{L}\p{N} ._()-]/gu, '_')
+      .slice(0, 48)
+      .trim();
+    const folder = await mkdtemp(
+      path.join(app.getPath('temp'), 'breadcrumbs-report-'),
+    );
+    temporaryReports.add(folder);
+    const reportPath = path.join(
+      folder,
+      `Report - ${title || 'attachment'}.${extension}`,
+    );
+    let opened = false;
+    try {
+      await writeFile(reportPath, new Uint8Array(bytes), {
+        flag: 'wx',
+        mode: 0o600,
+      });
+      const error = await shell.openPath(reportPath);
+      opened = !error;
+      if (error)
+        console.error(
+          'Default application could not open the report file:',
+          error,
+        );
+      return opened;
+    } finally {
+      if (!opened) {
+        try {
+          await rm(folder, { recursive: true, force: true });
+          temporaryReports.delete(folder);
+        } catch {
+          // Retry cleanup when Breadcrumbs quits.
+        }
       }
     }
-  }
-});
+  },
+);
 
 app.on('will-quit', () => {
   for (const folder of temporaryReports) {

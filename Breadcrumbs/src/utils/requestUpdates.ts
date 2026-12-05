@@ -3,7 +3,10 @@ import { supabase } from './supabase';
 export const requestUpdateEvent = 'employee-requests-updated';
 export const submissionUpdateEvent = 'manager-submissions-updated';
 
-export type ReportNotificationKind = 'request-created' | 'report-submitted';
+export type ReportNotificationKind =
+  | 'request-created'
+  | 'report-submitted'
+  | 'report-reviewed';
 
 export function watchReportNotifications(
   userId: string,
@@ -12,6 +15,7 @@ export function watchReportNotifications(
     count: number,
     hasNew: boolean,
     acknowledge: () => Promise<void>,
+    requestId?: string,
   ) => void,
 ) {
   let unread: string[] = [];
@@ -30,7 +34,7 @@ export function watchReportNotifications(
     try {
       const { data, error } = await supabase
         .from('request_notifications')
-        .select('id')
+        .select('id, request_id')
         .eq('recipient_id', userId)
         .eq('kind', kind)
         .eq('is_read', false)
@@ -49,7 +53,12 @@ export function watchReportNotifications(
       }
       const hasNew = ids.some((id) => !unread.includes(id));
       unread = ids;
-      onChange(ids.length, hasNew, () => acknowledge(ids));
+      onChange(
+        ids.length,
+        hasNew,
+        () => acknowledge(ids),
+        ids.length === 1 ? data[0].request_id : undefined,
+      );
     } catch (error) {
       console.debug('Could not load report notifications:', error);
     } finally {
@@ -73,7 +82,7 @@ export function watchReportNotifications(
     void check();
   }
 
-  const channel = supabase.channel(`request-notifications:${userId}`);
+  const channel = supabase.channel(`request-notifications:${userId}:${kind}`);
   const filter = {
     schema: 'public',
     table: 'request_notifications',

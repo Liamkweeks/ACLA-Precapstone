@@ -1,24 +1,30 @@
-import "../../styles/requests.css";
-import ReportCard from "../components/ReportCard";
-import { addReportBackButton } from "../router";
+import '../../styles/requests.css';
+import ReportCard, { formatDueDate } from '../components/ReportCard';
+import { addReportBackButton } from '../router';
 import {
   getReportFileExtension,
   REPORT_FILE_EXTENSIONS,
   REPORT_FILE_MAX_MB,
-} from "../../utils/reportFiles";
-import { requestUpdateEvent } from "../../utils/requestUpdates";
-import { currentUser } from "../../utils/userDetails";
-import { supabase } from "../../utils/supabase";
+} from '../../utils/reportFiles';
+import { requestUpdateEvent } from '../../utils/requestUpdates';
+import { currentUser } from '../../utils/userDetails';
+import { supabase } from '../../utils/supabase';
 
 interface ReportRequest {
   id: string;
   reportType: string;
   requestedBy: string;
   assignedTo: string;
-  dueDate: string | null;
+  dueDate: Date | null;
   instructions: string | null;
   submitted: boolean;
+  review: ReviewDecision | undefined;
 }
+
+type ReviewDecision = {
+  review_status: 'Approved' | 'Rejected';
+  reviewer_notes: string | null;
+};
 
 type RequestProfile = {
   first_name: string | null;
@@ -32,12 +38,14 @@ type RequestRow = {
   instructions: string | null;
   requester: RequestProfile | null;
   assignee: RequestProfile | null;
-  request_submission: { request_submission_id: string }[];
+  request_submission: {
+    submission_review: ReviewDecision[];
+  }[];
 };
 
 const DATABASE_FILE_TYPES: Partial<Record<string, string>> = {
-  csv: "CSV",
-  xlsx: "other",
+  csv: 'CSV',
+  xlsx: 'other',
 };
 
 export async function requestsView(root: HTMLElement, requestId?: string) {
@@ -62,11 +70,12 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
     </section>
   `;
 
-  if (requestId) addReportBackButton(root.querySelector(".report-detail-heading")!);
+  if (requestId)
+    addReportBackButton(root.querySelector('.report-detail-heading')!);
 
-  const status = root.querySelector<HTMLParagraphElement>(".requests-status")!;
-  const list = root.querySelector<HTMLDivElement>("#request-list")!;
-  const card = root.querySelector<HTMLElement>("#submission-card")!;
+  const status = root.querySelector<HTMLParagraphElement>('.requests-status')!;
+  const list = root.querySelector<HTMLDivElement>('#request-list')!;
+  const card = root.querySelector<HTMLElement>('#submission-card')!;
 
   async function refreshRequests() {
     const version = ++loadVersion;
@@ -75,22 +84,29 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
       if (!root.isConnected || version !== loadVersion) return;
 
       const knownIds = new Set(requests.map((request) => request.id));
-      const hadSelection = requests.some((request) => request.id === selectedId);
+      const selected = requests.find((request) => request.id === selectedId);
       const added = loaded.filter(
         (request) =>
-          (!request.submitted || request.id === requestId) && !knownIds.has(request.id),
+          (!request.submitted || request.id === requestId) &&
+          !knownIds.has(request.id),
       );
       requests = [...added, ...requests];
       status.hidden = true;
 
       // Keep the selected request and any file or notes the employee is working on.
+      const review =
+        selected?.submitted &&
+        loaded.find((request) => request.id === selectedId)?.review;
+      const hasNewReview =
+        review && selected?.review?.review_status !== review.review_status;
+      if (hasNewReview && selected) selected.review = review;
       if (selectedId === null) selectedId = requests[0]?.id ?? null;
       renderList();
-      if (!hadSelection) renderForm();
+      if (!selected || hasNewReview) renderForm();
     } catch (err) {
-      console.error("Failed to load requests:", err);
+      console.error('Failed to load requests:', err);
       if (root.isConnected && version === loadVersion && !status.hidden) {
-        status.textContent = "Unable to load report requests.";
+        status.textContent = 'Unable to load report requests.';
       }
     }
   }
@@ -110,23 +126,23 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
     list.innerHTML = visibleRequests
       .map(
         (r) => /*html*/ `
-      <button class="request-card-btn ${r.id === selectedId ? "selected" : ""}" data-id="${escapeHtml(r.id)}">
+      <button class="request-card-btn ${r.id === selectedId ? 'selected' : ''}" data-id="${escapeHtml(r.id)}">
         ${ReportCard(
           escapeHtml(r.reportType),
-          "request",
+          'request',
           !r.submitted,
           escapeHtml(r.requestedBy),
-          r.dueDate ? new Date(r.dueDate) : null,
+          r.dueDate,
         )}
       </button>
     `,
       )
-      .join("");
+      .join('');
 
     list
-      .querySelectorAll<HTMLButtonElement>(".request-card-btn")
+      .querySelectorAll<HTMLButtonElement>('.request-card-btn')
       .forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener('click', () => {
           selectedId = btn.dataset.id ?? null;
           renderList();
           renderForm();
@@ -138,9 +154,10 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
     const request = requests.find((r) => r.id === selectedId);
 
     if (!request) {
-      const message = selectedId === requestId
-        ? "This report request is unavailable."
-        : "Select a request to submit or view a report.";
+      const message =
+        selectedId === requestId
+          ? 'This report request is unavailable.'
+          : 'Select a request to submit or view a report.';
       card.innerHTML = `<p class="split-placeholder">${message}</p>`;
       return;
     }
@@ -149,17 +166,23 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
       <div class="review-info-section">
         <span class="review-info-text">Report: ${escapeHtml(request.reportType)}</span>
         <span class="review-info-text">Requested by: ${escapeHtml(request.requestedBy)}</span>
-        ${user.role !== "employee" ? `<span class="review-info-text">Assigned to: ${escapeHtml(request.assignedTo)}</span>` : ""}
-        <span class="review-info-text">Due by: ${formatDate(request.dueDate)}</span>
+        ${user.role !== 'employee' ? `<span class="review-info-text">Assigned to: ${escapeHtml(request.assignedTo)}</span>` : ''}
+        <span class="review-info-text">Due by: ${formatDueDate(request.dueDate)}</span>
+        ${request.review ? `<span class="review-info-text">Decision: ${escapeHtml(request.review.review_status)}</span>` : ''}
       </div>
-      ${request.instructions ? `<h2>Instructions</h2>
-        <p class="instructions-text">${escapeHtml(request.instructions)}</p>` : ""}
+      ${request.review?.reviewer_notes ? `<h2>Reviewer notes</h2><p class="instructions-text">${escapeHtml(request.review.reviewer_notes)}</p>` : ''}
+      ${
+        request.instructions
+          ? `<h2>Instructions</h2>
+        <p class="instructions-text">${escapeHtml(request.instructions)}</p>`
+          : ''
+      }
     `;
 
-    if (request.submitted || user.role !== "employee") {
+    if (request.submitted || user.role !== 'employee') {
       card.innerHTML = /*html*/ `
-        <h2>${request.submitted ? "Report Submission" : "Request Details"}</h2>
-        ${request.submitted ? `<p class="empty-text">${escapeHtml(request.reportType)} ${alreadySubmitted ? "was already submitted in another session." : "has been submitted."}</p>` : ""}
+        <h2>${request.submitted ? 'Report Submission' : 'Request Details'}</h2>
+        ${request.submitted ? `<p class="empty-text">${escapeHtml(request.reportType)} ${alreadySubmitted ? 'was already submitted in another session.' : 'has been submitted.'}</p>` : ''}
         ${details}
       `;
       return;
@@ -176,8 +199,8 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
           <span class="dropzone-text">Drag and drop your report here</span>
           <span>or</span>
           <button type="button" id="browse-button" class="file-button">Browse files</button>
-          <span class="dropzone-types">${REPORT_FILE_EXTENSIONS.map((t) => t.toUpperCase()).join(", ")} · max ${REPORT_FILE_MAX_MB} MB</span>
-          <input id="file-input" type="file" accept="${REPORT_FILE_EXTENSIONS.map((t) => "." + t).join(",")}" hidden />
+          <span class="dropzone-types">${REPORT_FILE_EXTENSIONS.map((t) => t.toUpperCase()).join(', ')} · max ${REPORT_FILE_MAX_MB} MB</span>
+          <input id="file-input" type="file" accept="${REPORT_FILE_EXTENSIONS.map((t) => '.' + t).join(',')}" hidden />
         </div>
 
         <div id="selected-file"></div>
@@ -194,58 +217,58 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
       </form>
     `;
 
-    const form = card.querySelector<HTMLFormElement>("#submit-form")!;
-    const dropzone = card.querySelector<HTMLDivElement>("#dropzone")!;
-    const fileInput = card.querySelector<HTMLInputElement>("#file-input")!;
-    const selectedFile = card.querySelector<HTMLDivElement>("#selected-file")!;
-    const notes = card.querySelector<HTMLTextAreaElement>("#notes")!;
-    const error = card.querySelector<HTMLParagraphElement>("#form-error")!;
+    const form = card.querySelector<HTMLFormElement>('#submit-form')!;
+    const dropzone = card.querySelector<HTMLDivElement>('#dropzone')!;
+    const fileInput = card.querySelector<HTMLInputElement>('#file-input')!;
+    const selectedFile = card.querySelector<HTMLDivElement>('#selected-file')!;
+    const notes = card.querySelector<HTMLTextAreaElement>('#notes')!;
+    const error = card.querySelector<HTMLParagraphElement>('#form-error')!;
     const submitButton =
-      form.querySelector<HTMLButtonElement>("#submit-button")!;
+      form.querySelector<HTMLButtonElement>('#submit-button')!;
     let chosenFile: File | null = null;
 
     card
-      .querySelector("#browse-button")!
-      .addEventListener("click", () => fileInput.click());
-    dropzone.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
+      .querySelector('#browse-button')!
+      .addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         fileInput.click();
       }
     });
-    fileInput.addEventListener("change", () => {
+    fileInput.addEventListener('change', () => {
       if (fileInput.files?.[0]) pickFile(fileInput.files[0]);
     });
 
-    dropzone.addEventListener("dragover", (e) => {
+    dropzone.addEventListener('dragover', (e) => {
       e.preventDefault();
-      dropzone.classList.add("dragging");
+      dropzone.classList.add('dragging');
     });
-    dropzone.addEventListener("dragleave", () =>
-      dropzone.classList.remove("dragging"),
+    dropzone.addEventListener('dragleave', () =>
+      dropzone.classList.remove('dragging'),
     );
-    dropzone.addEventListener("drop", (e) => {
+    dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
-      dropzone.classList.remove("dragging");
+      dropzone.classList.remove('dragging');
       const file = e.dataTransfer?.files[0];
       if (file) pickFile(file);
     });
 
-    card.querySelector("#cancel-button")!.addEventListener("click", () => {
+    card.querySelector('#cancel-button')!.addEventListener('click', () => {
       chosenFile = null;
       renderForm();
     });
 
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (selectedId !== request.id || submitButton.disabled) return;
       if (!chosenFile) {
-        showError("Choose a report file before submitting.");
+        showError('Choose a report file before submitting.');
         return;
       }
 
       submitButton.disabled = true;
-      submitButton.textContent = "Submitting…";
+      submitButton.textContent = 'Submitting…';
       form.inert = true;
       list.inert = true;
       error.hidden = true;
@@ -253,17 +276,19 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
       let submitted: boolean;
       try {
         submitted = await submitReport(
-          request.id, chosenFile, notes.value.trim() || null,
+          request.id,
+          chosenFile,
+          notes.value.trim() || null,
         );
       } catch (err) {
-        console.error("Report submission failed:", err);
-        showError("Could not save your report submission. Please try again.");
+        console.error('Report submission failed:', err);
+        showError('Could not save your report submission. Please try again.');
         return;
       } finally {
         form.inert = false;
         list.inert = false;
         submitButton.disabled = false;
-        submitButton.textContent = "Submit";
+        submitButton.textContent = 'Submit';
       }
 
       request.submitted = true;
@@ -275,7 +300,7 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
       const ext = getReportFileExtension(file.name);
       if (!REPORT_FILE_EXTENSIONS.includes(ext)) {
         showError(
-          `This file type isn't allowed. Use ${REPORT_FILE_EXTENSIONS.map((t) => t.toUpperCase()).join(", ")}.`,
+          `This file type isn't allowed. Use ${REPORT_FILE_EXTENSIONS.map((t) => t.toUpperCase()).join(', ')}.`,
         );
         return;
       }
@@ -296,11 +321,11 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
         </div>
       `;
       selectedFile
-        .querySelector("#remove-file")!
-        .addEventListener("click", () => {
+        .querySelector('#remove-file')!
+        .addEventListener('click', () => {
           chosenFile = null;
-          fileInput.value = "";
-          selectedFile.innerHTML = "";
+          fileInput.value = '';
+          selectedFile.innerHTML = '';
         });
     }
 
@@ -314,20 +339,11 @@ export async function requestsView(root: HTMLElement, requestId?: string) {
 // stops text from the database being read as html
 export function escapeHtml(text: string): string {
   return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function formatDate(iso: string | null) {
-  if (!iso) return "Not set";
-  return new Date(iso).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatSize(bytes: number) {
@@ -341,7 +357,7 @@ async function getRequests(
   requestId?: string,
 ): Promise<ReportRequest[]> {
   const query = supabase
-    .from("request")
+    .from('request')
     .select<string, RequestRow>(
       `
       request_id,
@@ -350,34 +366,39 @@ async function getRequests(
       instructions,
       requester:profiles!request_created_by_fkey(first_name,last_name),
       assignee:profiles!request_assigned_to_fkey(first_name,last_name),
-      request_submission(request_submission_id)
+      request_submission(submission_review(review_status, reviewer_notes))
       `,
     )
-    .order("created_at", { ascending: false });
+    .in('request_submission.submission_review.review_status', [
+      'Approved',
+      'Rejected',
+    ])
+    .order('created_at', { ascending: false });
 
-  if (user.role === "employee") {
-    query.eq("assigned_to", user.id);
+  if (user.role === 'employee') {
+    query.eq('assigned_to', user.id);
   } else if (requestId) {
-    query.eq("request_id", requestId);
-  } else if (user.role === "manager") {
-    query.eq("created_by", user.id);
+    query.eq('request_id', requestId);
+  } else if (user.role === 'manager') {
+    query.eq('created_by', user.id);
   }
 
   const { data, error } = await query;
   if (error) throw error;
   return data.map((request) => ({
     id: request.request_id,
-    reportType: request.report_title || "Untitled report",
-    requestedBy: requestProfileName(request.requester) || "Unknown",
-    assignedTo: requestProfileName(request.assignee) || "Unassigned",
-    dueDate: request.due_at,
+    reportType: request.report_title || 'Untitled report',
+    requestedBy: requestProfileName(request.requester) || 'Unknown',
+    assignedTo: requestProfileName(request.assignee) || 'Unassigned',
+    dueDate: request.due_at ? new Date(request.due_at) : null,
     instructions: request.instructions,
     submitted: request.request_submission.length > 0,
+    review: request.request_submission[0]?.submission_review[0],
   }));
 }
 
 function requestProfileName(profile: RequestProfile | null) {
-  return [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
+  return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ');
 }
 
 async function submitReport(
@@ -389,14 +410,14 @@ async function submitReport(
   const fileId = crypto.randomUUID();
   const extension = getReportFileExtension(file.name);
   const filePath = `test_dir/${fileId}.${extension}`;
-  const bucket = supabase.storage.from("report_files");
+  const bucket = supabase.storage.from('report_files');
 
   const { error: uploadError } = await bucket.upload(filePath, file);
   if (uploadError) throw uploadError;
 
   let duplicate = false;
   try {
-    const { error: fileError } = await supabase.from("file").insert({
+    const { error: fileError } = await supabase.from('file').insert({
       file_id: fileId,
       name: file.name,
       file_type: DATABASE_FILE_TYPES[extension] ?? extension,
@@ -406,20 +427,20 @@ async function submitReport(
     if (fileError) throw fileError;
 
     const { error: submissionError, status } = await supabase
-      .from("request_submission")
+      .from('request_submission')
       .insert({ request_id: requestId, file_id: fileId, notes });
     if (!submissionError) return true;
 
     duplicate =
-      submissionError.code === "23505" &&
-      submissionError.message.includes("request_submission_request_id_key");
+      submissionError.code === '23505' &&
+      submissionError.message.includes('request_submission_request_id_key');
 
     if (status === 0 || status >= 500) {
       // Check for a saved submission if the response may have been lost.
       const { data } = await supabase
-        .from("request_submission")
-        .select("request_submission_id")
-        .eq("file_id", fileId)
+        .from('request_submission')
+        .select('request_submission_id')
+        .eq('file_id', fileId)
         .maybeSingle();
       if (data) return true;
     }
@@ -428,15 +449,15 @@ async function submitReport(
     try {
       // The foreign key blocks this delete if the file is linked to a submission.
       const { error: deleteError } = await supabase
-        .from("file")
+        .from('file')
         .delete()
-        .eq("file_id", fileId);
+        .eq('file_id', fileId);
       if (deleteError) throw deleteError;
 
       const { error: removeError } = await bucket.remove([filePath]);
       if (removeError) throw removeError;
     } catch (cleanupError) {
-      console.error("Report upload cleanup failed:", cleanupError);
+      console.error('Report upload cleanup failed:', cleanupError);
     }
     if (duplicate) return false;
     throw err;

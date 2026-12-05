@@ -1,10 +1,10 @@
-import "../../styles/newRequest.css";
-import { currentUser } from "../../utils/userDetails";
-import { supabase } from "../../utils/supabase";
+import '../../styles/newRequest.css';
+import { currentUser } from '../../utils/userDetails';
+import { supabase } from '../../utils/supabase';
 
-import { loadManagedEmployees } from "../../utils/employees";
-import { navigate } from "../router";
-import { tagPicker } from "../components/TagPicker";
+import { loadManagedEmployees } from '../../utils/employees';
+import { navigate } from '../router';
+import { tagPicker } from '../components/TagPicker';
 
 export function newRequestView(root: HTMLElement) {
   root.innerHTML = `
@@ -32,6 +32,11 @@ export function newRequestView(root: HTMLElement) {
 </select>
       </label>
 
+      <label>
+        Due date (optional)
+        <input class="input-box" id="request-due-date" type="date" />
+      </label>
+
       <section aria-label="Request tags" id="request-tags"></section>
 
      <p id="request-feedback" role="status" hidden></p>      
@@ -42,17 +47,17 @@ export function newRequestView(root: HTMLElement) {
 `;
 
   root
-    .querySelector("#back-to-reports")!
-    .addEventListener("click", () => navigate("reports"));
+    .querySelector('#back-to-reports')!
+    .addEventListener('click', () => navigate('reports'));
 
-  const form = root.querySelector<HTMLFormElement>(".request-form")!;
+  const form = root.querySelector<HTMLFormElement>('.request-form')!;
   const selectedTags = new Set<string>();
-  const tagFields = form.querySelector<HTMLElement>("#request-tags")!;
+  const tagFields = form.querySelector<HTMLElement>('#request-tags')!;
   const picker = tagPicker(tagFields, selectedTags);
   const employeeSelect =
-    form.querySelector<HTMLSelectElement>("#assigned-employee")!;
+    form.querySelector<HTMLSelectElement>('#assigned-employee')!;
   const feedback =
-    form.querySelector<HTMLParagraphElement>("#request-feedback")!;
+    form.querySelector<HTMLParagraphElement>('#request-feedback')!;
   const submit = form.querySelector<HTMLButtonElement>(
     'button[type="submit"]',
   )!;
@@ -71,33 +76,35 @@ export function newRequestView(root: HTMLElement) {
     }
 
     for (const { user_id, first_name, last_name } of data) {
-      const name = [first_name, last_name].filter(Boolean).join(" ");
+      const name = [first_name, last_name].filter(Boolean).join(' ');
       employeeSelect.add(new Option(name || user_id, user_id));
     }
 
     if (data.length === 0) {
-      showFeedback("No employees are assigned to you.");
+      showFeedback('No employees are assigned to you.');
     }
   }
 
   void populateEmployeeSelect();
 
-  form.addEventListener("submit", async (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     //to stop another submit if it is already in progress
     if (submit.disabled) return;
 
     const title = form
-      .querySelector<HTMLInputElement>("#request-title")!
+      .querySelector<HTMLInputElement>('#request-title')!
       .value.trim();
     const description = form
-      .querySelector<HTMLTextAreaElement>("#request-description")!
+      .querySelector<HTMLTextAreaElement>('#request-description')!
       .value.trim();
+    const dueDate =
+      form.querySelector<HTMLInputElement>('#request-due-date')!.value;
     const employeeId = employeeSelect.value;
     const tags = [...selectedTags];
 
     if (!title || !employeeId) {
-      showFeedback("Enter a title and select an employee.");
+      showFeedback('Enter a title and select an employee.');
       return;
     }
 
@@ -106,24 +113,28 @@ export function newRequestView(root: HTMLElement) {
     feedback.hidden = true;
 
     try {
-      let { error } = await supabase.rpc("create_tagged_request", {
+      let { error } = await supabase.rpc('create_tagged_request', {
         p_title: title,
         p_assigned_to: employeeId,
         p_instructions: description || null,
         p_tags: tags,
+        ...(dueDate && { p_due_date: dueDate }),
       });
 
-      if (error?.code === "PGRST202") {
+      if (error?.code === 'PGRST202') {
         if (tags.length > 0) {
           showFeedback(
-            "The server could not find the tagged request function. Ask an administrator to check the shared report tags setup.",
+            dueDate
+              ? 'The server could not save tags and a due date together. Ask an administrator to check the request due date migration.'
+              : 'The server could not find the tagged request function. Ask an administrator to check the shared report tags setup.',
           );
           return;
         }
-        ({ error } = await supabase.from("request").insert({
+        ({ error } = await supabase.from('request').insert({
           report_title: title,
           assigned_to: employeeId,
           instructions: description || null,
+          ...(dueDate && { due_at: `${dueDate}T00:00:00Z` }),
         }));
       }
       if (error) {
@@ -133,9 +144,9 @@ export function newRequestView(root: HTMLElement) {
 
       form.reset();
       picker.reset();
-      showFeedback("Request sent.");
+      showFeedback('Request sent.');
     } catch {
-      showFeedback("Could not send request.");
+      showFeedback('Could not send request.');
     } finally {
       submit.disabled = false;
       tagFields.inert = false;

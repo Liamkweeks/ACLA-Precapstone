@@ -1,5 +1,22 @@
 # ACLA-Precapstone
 
+## Run Breadcrumbs locally
+
+Install Node.js 24 and npm. From the repository root, create `Breadcrumbs/.env.local` with the URL and publishable key from the team's Supabase project.
+
+```dotenv
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+```
+
+```sh
+cd Breadcrumbs
+npm ci
+npm start
+```
+
+Breadcrumbs opens as an Electron desktop app. Sign in with a team-provided test account.
+
 ## Development account switcher
 
 Run `npm start` from `Breadcrumbs`, sign in, and press one of the four account buttons in the sidebar. Each button signs in to the configured Supabase project and loads that account's permissions.
