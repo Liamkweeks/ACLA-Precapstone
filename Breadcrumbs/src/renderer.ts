@@ -1,12 +1,15 @@
-import "@fontsource/alegreya-sans/400.css";
-import "@fontsource/alegreya-sans/500.css";
-import "@fontsource/alegreya-sans/700.css";
-import "./styles/global.css";
-import { renderReportNotifications, setSignedIn } from "./ui/router";
-import { watchReportNotifications } from "./utils/requestUpdates";
-import { supabase } from "./utils/supabase";
-import { loadUserDetails, setCurrentUserDetails } from "./utils/userDetails";
-import type { CurrentUser } from "./utils/userDetails";
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/500.css';
+import '@fontsource/alegreya-sans/700.css';
+import './styles/global.css';
+import { renderReportNotifications, setSignedIn } from './ui/router';
+import {
+  watchReportNotifications,
+  type ReportNotificationKind,
+} from './utils/requestUpdates';
+import { supabase } from './utils/supabase';
+import { loadUserDetails, setCurrentUserDetails } from './utils/userDetails';
+import type { CurrentUser } from './utils/userDetails';
 
 let activeUser: { id: string } | null = null;
 let stopWatchingUpdates: (() => Promise<void>) | undefined;
@@ -33,7 +36,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   const user: CurrentUser = {
     id,
     email,
-    name: email ?? "Signed in",
+    name: email ?? 'Signed in',
     role: null,
   };
   activeUser = user;
@@ -41,10 +44,12 @@ supabase.auth.onAuthStateChange((event, session) => {
   setTimeout(async () => {
     try {
       const { profile, role } = await loadUserDetails(id);
-      user.name = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || user.name;
+      user.name =
+        [profile.first_name, profile.last_name].filter(Boolean).join(' ') ||
+        user.name;
       user.role = role;
     } catch (error) {
-      console.error("Could not load user details", error);
+      console.error('Could not load user details', error);
     }
     //make sure that user did not log out
     if (activeUser !== user) return;
@@ -54,16 +59,29 @@ supabase.auth.onAuthStateChange((event, session) => {
     await updatesCleanup;
     if (activeUser !== user) return;
 
-    if (user.role === "employee" || user.role === "manager") {
-      const kind =
-        user.role === "employee" ? "request-created" : "report-submitted";
-      stopWatchingUpdates = watchReportNotifications(
-        id,
-        kind,
-        (count, hasNew, acknowledge) => {
-          renderReportNotifications(kind, count, hasNew, acknowledge);
-        },
+    if (user.role === 'employee' || user.role === 'manager') {
+      const kinds: ReportNotificationKind[] =
+        user.role === 'employee'
+          ? ['request-created', 'report-reviewed']
+          : ['report-submitted'];
+      const watchers = kinds.map((kind) =>
+        watchReportNotifications(
+          id,
+          kind,
+          (count, hasNew, acknowledge, requestId) => {
+            renderReportNotifications(
+              kind,
+              count,
+              hasNew,
+              acknowledge,
+              requestId,
+            );
+          },
+        ),
       );
+      stopWatchingUpdates = async () => {
+        await Promise.all(watchers.map((stop) => stop()));
+      };
     }
   }, 0);
 });

@@ -1,10 +1,10 @@
-import { supabase } from "./supabase";
+import { supabase } from './supabase';
 
 export const roleLabels = {
-  admin: "Admin",
-  auditor: "Auditor",
-  employee: "Employee",
-  manager: "Manager",
+  admin: 'Admin',
+  auditor: 'Auditor',
+  employee: 'Employee',
+  manager: 'Manager',
 } as const;
 
 export type UserRole = keyof typeof roleLabels;
@@ -25,14 +25,14 @@ export function setCurrentUserDetails(user: CurrentUser | null) {
 export async function loadUserDetails(userId: string) {
   const [profileResult, rolesResult] = await Promise.all([
     supabase
-      .from("profiles")
-      .select("first_name, last_name")
-      .eq("user_id", userId)
+      .from('profiles')
+      .select('first_name, last_name')
+      .eq('user_id', userId)
       .single(),
     supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId)
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
       .maybeSingle(),
   ]);
 

@@ -1,4 +1,4 @@
-import { supabase } from "../../utils/supabase";
+import { supabase } from '../../utils/supabase';
 
 export function loginView(root: HTMLElement) {
   root.innerHTML = `
@@ -16,30 +16,30 @@ export function loginView(root: HTMLElement) {
     </form>
   `;
 
-  const form = root.querySelector<HTMLFormElement>("#login-form")!;
-  const email = root.querySelector<HTMLInputElement>("#email")!;
-  const password = root.querySelector<HTMLInputElement>("#password")!;
-  const error = root.querySelector<HTMLParagraphElement>("#login-error")!;
-  const submit = root.querySelector<HTMLButtonElement>("#login-submit")!;
+  const form = root.querySelector<HTMLFormElement>('#login-form')!;
+  const email = root.querySelector<HTMLInputElement>('#email')!;
+  const password = root.querySelector<HTMLInputElement>('#password')!;
+  const error = root.querySelector<HTMLParagraphElement>('#login-error')!;
+  const submit = root.querySelector<HTMLButtonElement>('#login-submit')!;
 
   function showError(message: string) {
     error.textContent = message;
     error.hidden = false;
   }
 
-  form.addEventListener("submit", async (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     error.hidden = true;
     const emailValue = email.value.trim();
     const passwordValue = password.value;
 
     if (!emailValue || !passwordValue) {
-      showError("Please enter your email and password.");
+      showError('Please enter your email and password.');
       return;
     }
 
     submit.disabled = true;
-    submit.textContent = "Signing In...";
+    submit.textContent = 'Signing In...';
 
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -52,10 +52,10 @@ export function loginView(root: HTMLElement) {
         return;
       }
     } catch {
-      showError("Unable to sign in right now. Please try again.");
+      showError('Unable to sign in right now. Please try again.');
     } finally {
       submit.disabled = false;
-      submit.textContent = "Sign In";
+      submit.textContent = 'Sign In';
     }
   });
 }

@@ -1,7 +1,10 @@
 import { navigate } from '../router';
 import ReportBar, { formatReportDate } from '../components/ReportBar';
 import type { ReportRow, ReportStatus } from '../components/ReportBar';
-import { requestUpdateEvent, submissionUpdateEvent } from '../../utils/requestUpdates';
+import {
+  requestUpdateEvent,
+  submissionUpdateEvent,
+} from '../../utils/requestUpdates';
 import { currentUser } from '../../utils/userDetails';
 import { supabase } from '../../utils/supabase';
 import { tagPicker } from '../components/TagPicker';
@@ -57,17 +60,19 @@ const paddedReportDate = new Intl.DateTimeFormat('en-US', {
 const employeeStatuses = {
   Sent: 'Pending submission',
   Pending: 'Submitted',
-  Approved: 'Submitted',
+  Approved: 'Approved',
   Rejected: 'Rejected',
 } as const;
 
 export async function reportsView(root: HTMLElement) {
-  const managerId = currentUser?.role === 'manager' ? currentUser.id : undefined;
+  const managerId =
+    currentUser?.role === 'manager' ? currentUser.id : undefined;
   const isManager = managerId !== undefined;
   const employeeId =
     currentUser?.role === 'employee' ? currentUser.id : undefined;
   const canManageTags = isManager || employeeId !== undefined;
-  const canReadAllReviews = currentUser?.role === 'auditor' || currentUser?.role === 'admin';
+  const canReadAllReviews =
+    currentUser?.role === 'auditor' || currentUser?.role === 'admin';
   let reports: ListedReport[] = [];
   let loadMessage = 'Loading reports…';
   root.innerHTML = /*html*/ `
@@ -148,8 +153,12 @@ export async function reportsView(root: HTMLElement) {
   let refreshOnClose = false;
 
   function updateTagOverflow() {
-    for (const more of list.querySelectorAll<HTMLButtonElement>('.report-tags-more')) {
-      const preview = more.parentElement!.querySelector<HTMLElement>('.report-tags-preview')!;
+    for (const more of list.querySelectorAll<HTMLButtonElement>(
+      '.report-tags-more',
+    )) {
+      const preview = more.parentElement!.querySelector<HTMLElement>(
+        '.report-tags-preview',
+      )!;
       const expanded = more.getAttribute('aria-expanded') === 'true';
       const collapsedHeight = expanded
         ? 2 * parseFloat(getComputedStyle(preview).lineHeight)
@@ -237,7 +246,11 @@ export async function reportsView(root: HTMLElement) {
         open.textContent = report.title;
         row.cells[0].replaceChildren(open);
         row.addEventListener('click', (event) => {
-          if (event.target instanceof Element && event.target.closest('.report-tags-cell')) return;
+          if (
+            event.target instanceof Element &&
+            event.target.closest('.report-tags-cell')
+          )
+            return;
           navigate(target.route, target.id);
         });
       }
@@ -260,10 +273,13 @@ export async function reportsView(root: HTMLElement) {
           preview.textContent = tagText || '—';
           edit.append(preview);
           edit.setAttribute('aria-label', `${action} for ${report.title}`);
-          if (tagText) edit.setAttribute('aria-description', `Current tags: ${tagText}`);
+          if (tagText)
+            edit.setAttribute('aria-description', `Current tags: ${tagText}`);
           edit.setAttribute('aria-haspopup', 'dialog');
           edit.dataset.reportTags = id;
-          cell.addEventListener('click', () => openTags(id, report.title, tags));
+          cell.addEventListener('click', () =>
+            openTags(id, report.title, tags),
+          );
           cell.append(edit);
           if (tagText) {
             const more = document.createElement('button');
@@ -276,7 +292,10 @@ export async function reportsView(root: HTMLElement) {
               const label = expanded ? 'Less' : 'More';
               preview.classList.toggle('is-expanded', expanded);
               more.setAttribute('aria-expanded', String(expanded));
-              more.setAttribute('aria-label', `${label} tags for ${report.title}`);
+              more.setAttribute(
+                'aria-label',
+                `${label} tags for ${report.title}`,
+              );
               more.textContent = label;
             }
 
@@ -378,17 +397,24 @@ export async function reportsView(root: HTMLElement) {
       else tagResizeObserver.disconnect();
     });
     tagResizeObserver.observe(list);
-    root.addEventListener(isManager ? submissionUpdateEvent : requestUpdateEvent, () => {
-      if (dialog.open) refreshOnClose = true;
-      else void refreshReports();
-    });
+    root.addEventListener(
+      isManager ? submissionUpdateEvent : requestUpdateEvent,
+      () => {
+        if (dialog.open) refreshOnClose = true;
+        else void refreshReports();
+      },
+    );
   }
   await refreshReports();
 
   async function refreshReports() {
     const version = ++reportLoadVersion;
     try {
-      const loaded = await loadReports(employeeId, managerId, canReadAllReviews);
+      const loaded = await loadReports(
+        employeeId,
+        managerId,
+        canReadAllReviews,
+      );
       if (!root.isConnected || version !== reportLoadVersion) return;
       if (dialog.open) {
         refreshOnClose = true;
@@ -410,7 +436,10 @@ async function loadReports(
   managerId: string | undefined,
   canReadAllReviews: boolean,
 ): Promise<ListedReport[]> {
-  let { data, error } = await queryReports(employeeId, 'request_tags(tag_name)');
+  let { data, error } = await queryReports(
+    employeeId,
+    'request_tags(tag_name)',
+  );
   if (error?.code === 'PGRST200' && error.message.includes('request_tags')) {
     ({ data, error } = await queryReports(employeeId, 'tags'));
   }
@@ -425,16 +454,20 @@ async function loadReports(
       : 'Sent';
     const assignee = fullName(request.assignee);
     const legacyTag = request.tags?.trim();
-    const tags = request.request_tags?.map(({ tag_name }) => tag_name) ??
+    const tags =
+      request.request_tags?.map(({ tag_name }) => tag_name) ??
       (legacyTag ? [legacyTag] : []);
 
     return {
       id: request.request_id,
-      target: submission && (canReadAllReviews || (managerId && managerId === request.created_by))
-        ? { route: 'approvals', id: submission.request_submission_id }
-        : { route: 'requests', id: request.request_id },
+      target:
+        submission &&
+        (canReadAllReviews || (managerId && managerId === request.created_by))
+          ? { route: 'approvals', id: submission.request_submission_id }
+          : { route: 'requests', id: request.request_id },
       tags: new Set(tags),
-      canEditTags: Boolean(managerId || employeeId) && request.request_tags !== undefined,
+      canEditTags:
+        Boolean(managerId || employeeId) && request.request_tags !== undefined,
       title: request.report_title || 'Untitled report',
       status: employeeId ? employeeStatuses[reviewStatus] : reviewStatus,
       date: new Date(request.created_at),
