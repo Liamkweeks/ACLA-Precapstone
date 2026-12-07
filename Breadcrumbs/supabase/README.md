@@ -2,14 +2,20 @@
 
 Breadcrumbs stores one role per user in `public.user_roles`. The `admin` role grants access to **Administration**. The other roles are `employee`, `manager`, and `auditor`.
 
+For local app setup, see [Run Breadcrumbs locally](../../README.md#run-breadcrumbs-locally). Use the team's configured Supabase project for the prototype. The migrations in this directory build on its existing schema.
+
 ## Administration Edge Function
 
 `admin-accounts` is a server-side TypeScript HTTP handler that Supabase runs in its Deno-based Edge Runtime. The Administration page calls it through `supabase.functions.invoke('admin-accounts')`. The handler verifies the request’s access token, checks the caller’s current `admin` role in PostgreSQL, and returns a JSON response. [Page source](../src/ui/screens/adminPage.ts) · [Function source](functions/admin-accounts/index.ts)
+
+Ordinary sign-in uses Supabase Auth directly. With pre-created manager and employee accounts, you can demo requesting, submitting, and reviewing reports without deploying `admin-accounts`. Deploy it to use the in-app **Administration** screen for managing other users.
 
 - `list` loads Auth accounts with their profiles, roles, and manager assignments.
 - `create` creates a Supabase Auth account and saves its profile and role. New Employee accounts require a manager, which the handler writes in the initial employee insert.
 - `details` updates the profile, role, and manager assignment in PostgreSQL.
 - `sign-in` updates the account’s email or password through Supabase Auth.
+
+Apply [`20261207173536_allow_unassigned_employees.sql`](migrations/20261207173536_allow_unassigned_employees.sql) so an administrator can clear an employee's manager assignment when editing the account or changing its role.
 
 The function uses the service-role key for Auth administration and a server-side database connection for SQL. Both credentials stay in the Edge Function environment. To view the deployed source or runtime logs, open **Edge Functions → admin-accounts → Code** or **Logs** in the Supabase Dashboard.
 
@@ -60,13 +66,14 @@ In **Reports → Submit Request**, managers can add multiple tags from the share
 
 Apply [`20261205195413_request_due_date.sql`](migrations/20261205195413_request_due_date.sql) after the shared report tags migration to support the optional due date on the New Request form.
 
-If New Request reports that the server couldn’t find the request submission function, check it in the Supabase SQL Editor.
+If New Request reports that the server couldn’t find the request submission function, check both signatures in the Supabase SQL Editor. Requests with a due date use the five-argument signature.
 
 ```sql
 SELECT to_regprocedure('public.create_tagged_request(text,uuid,text,text[])');
+SELECT to_regprocedure('public.create_tagged_request(text,uuid,text,text[],date)');
 ```
 
-A `NULL` result means the expected function is missing. Check whether the shared report tags migration has been applied. If the expected function exists and submission still gives `PGRST202`, run `NOTIFY pgrst, 'reload schema';` and retry. [PostgREST schema cache](https://docs.postgrest.org/en/stable/references/schema_cache.html#schema-cache-reloading)
+A `NULL` result for the four-argument signature points to the shared report tags migration. A `NULL` result for the five-argument signature points to the due-date migration. If the expected function exists and submission still gives `PGRST202`, run `NOTIFY pgrst, 'reload schema';` and retry. [PostgREST schema cache](https://docs.postgrest.org/en/stable/references/schema_cache.html#schema-cache-reloading)
 
 ## Report submissions and approvals
 

@@ -38,7 +38,7 @@ package "Accounts and assignments" {
     * employee_id : uuid <<PK>>
     --
     * user_id : uuid <<FK>>
-    * managed_by : uuid <<FK>>
+    managed_by : uuid <<FK>>
   }
 }
 
@@ -152,7 +152,7 @@ auth_user ||--o| profile
 profile ||--o| user_role
 profile ||--o{ manager
 profile ||--o{ employee
-manager ||--o{ employee : manages
+manager |o--o{ employee : manages
 
 profile |o--o{ report_request : creates
 profile |o--o{ report_request : is assigned
