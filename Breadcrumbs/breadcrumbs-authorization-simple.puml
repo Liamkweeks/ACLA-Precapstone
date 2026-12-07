@@ -1,0 +1,29 @@
+@startuml breadcrumbs-authorization-simple
+title Breadcrumbs Role-Based Access
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontSize 18
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor #50647B
+  RoundCorner 12
+}
+skinparam ArrowColor #50647B
+skinparam nodesep 30
+skinparam ranksep 24
+
+rectangle "**Sign in with email and password**\nSupabase Auth verifies the user" as Login
+rectangle "**Load the user’s role**\nBreadcrumbs reads it from Supabase (public.user_roles)" as Role
+
+rectangle "**What each role can see and do**\n\n|= Role |= Access |\n| Employee | Assigned requests, report submissions, and decisions |\n| Manager | All reports, new team requests, and approvals for their requests |\n| Auditor | Read reports, approvals, and the Audit Log |\n| Admin | Auditor access plus account administration |" as Access
+
+rectangle "**Report and file access**\nSupabase database and Storage policies enforce access" as Reports
+rectangle "**Account administration**\nThe admin-accounts Edge Function verifies the session\nand admin role before creating or editing accounts" as Accounts
+
+Login -down-> Role
+Role -down-> Access
+Access -down-> Reports
+Access -down-> Accounts
+Reports -[hidden]right-> Accounts
+@enduml

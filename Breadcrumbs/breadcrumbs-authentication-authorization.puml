@@ -1,0 +1,62 @@
+@startuml breadcrumbs-authentication-authorization
+title Breadcrumbs Authentication and Authorization
+
+hide footbox
+skinparam shadowing false
+skinparam defaultFontSize 17
+
+actor User
+participant "Breadcrumbs app" as App
+box "Supabase" #F0F6FF
+participant "Auth" as Auth
+database "Postgres and Storage" as Data
+participant "admin-accounts\nEdge Function" as Admin
+end box
+
+group Sign-in and role lookup
+  User -> App : Enter email and password
+  App -> Auth : Sign in with password
+  break Invalid credentials
+    Auth --> App : Sign-in error
+    App --> User : Show error on login screen
+  end
+  Auth --> App : Session with user ID and access token
+  App -> Data : Look up user ID in public.user_roles
+  Data --> App : Assigned role
+end
+
+note over App, Data #ECFDF5
+  **What each role can see and do in the app**
+  |= Role |= Access |
+  | Employee | View assigned requests, submit reports, and see decisions |
+  | Manager | Browse all reports, request reports from their team,\nand review submissions for requests they created |
+  | Auditor | View reports, files, approvals, and the Audit Log |
+  | Admin | View the same report and audit data as an Auditor,\nand manage accounts in Administration |
+end note
+
+group Access checks after sign-in
+  App -> App : Show and guard screens using the assigned role
+  alt Report data or file request
+    App -> Data : Send request with access token
+    Data -> Data : Apply row-level security and Storage policies
+    Data --> App : Return permitted rows or files
+  else Account administration request
+    App -> Admin : Send account action and access token
+    Admin -> Auth : Verify token and identify caller
+    Auth --> Admin : Caller ID or invalid token
+    Admin -> Data : For a valid caller, check the current role
+    Data --> Admin : Role check result
+    alt Valid token and admin role
+      Admin -> Auth : Create account or edit sign-in credentials
+      Admin -> Data : Read or update profiles, roles, and manager assignments
+      note right of Admin
+        Auth account deletion is used to roll back
+        certain failed account creations.
+      end note
+      Admin --> App : Account action result
+    else Invalid token or missing admin role
+      Admin --> App : 401 for invalid token, 403 for denied role
+    end
+  end
+end
+@enduml
