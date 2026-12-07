@@ -2,12 +2,26 @@ import { supabase } from '../../utils/supabase';
 import { currentUser, roleLabels } from '../../utils/userDetails';
 import './devAccountSwitcher.css';
 
-const accounts = {
-  employee: import.meta.env.VITE_DEV_EMPLOYEE_EMAIL || 'employee@supabase.com',
-  manager: import.meta.env.VITE_DEV_MANAGER_EMAIL || 'manager@supabase.com',
-  auditor: import.meta.env.VITE_DEV_AUDITOR_EMAIL || 'auditor@supabase.com',
-  admin: import.meta.env.VITE_DEV_ADMIN_EMAIL || 'admin@supabase.com',
-};
+const accounts = [
+  {
+    label: `${roleLabels.employee} (Taylor)`,
+    email: import.meta.env.VITE_DEV_EMPLOYEE_EMAIL || 'employee@supabase.com',
+  },
+  { label: 'Employee 2 (Ash)', email: 'James.Burn@edu.sait.ca' },
+  {
+    label: `${roleLabels.manager} (Jordan)`,
+    email: import.meta.env.VITE_DEV_MANAGER_EMAIL || 'manager@supabase.com',
+  },
+  { label: 'Manager 2 (John)', email: 'aclaprecapstone@gmail.com' },
+  {
+    label: `${roleLabels.auditor} (Casey)`,
+    email: import.meta.env.VITE_DEV_AUDITOR_EMAIL || 'auditor@supabase.com',
+  },
+  {
+    label: `${roleLabels.admin} (Alexander)`,
+    email: import.meta.env.VITE_DEV_ADMIN_EMAIL || 'admin@supabase.com',
+  },
+];
 const password = '123456';
 
 let switching = false;
@@ -26,11 +40,10 @@ export function renderDevAccountSwitcher(footer: HTMLElement) {
   const status = switcher.querySelector('p')!;
   const signedInEmail = currentUser?.email?.toLowerCase();
 
-  for (const role of ['employee', 'manager', 'auditor', 'admin'] as const) {
-    const email = accounts[role];
+  for (const { label, email } of accounts) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = roleLabels[role];
+    button.textContent = label;
 
     if (email.toLowerCase() === signedInEmail) {
       button.setAttribute('aria-current', 'true');
@@ -43,7 +56,7 @@ export function renderDevAccountSwitcher(footer: HTMLElement) {
 
       switching = true;
       options.disabled = true;
-      status.textContent = `Signing in as ${roleLabels[role]}…`;
+      status.textContent = `Signing in as ${label}…`;
       try {
         const { error } = await supabase.auth.signInWithPassword({
           email,

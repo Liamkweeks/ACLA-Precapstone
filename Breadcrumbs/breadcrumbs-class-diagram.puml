@@ -1,0 +1,49 @@
+@startuml breadcrumbs-class-diagram
+title Breadcrumbs class diagram
+
+hide circle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam dpi 200
+
+class "Breadcrumbs App" as App {
+  - session : Session
+  + signIn(email, password)
+  + requestReport(title, employeeId, dueDate)
+  + submitReport(requestId, file, notes)
+  + reviewReport(submissionId, decision, notes)
+  - showSuccess()
+  - showError(message)
+}
+
+class "Supabase" as Backend {
+  - notificationQueue : EmailJob[]
+  + signInWithPassword(email, password)
+  + create_tagged_request(title, employeeId, instructions, tags, dueDate)
+  + uploadFile(path, file)
+  + saveFileMetadata(fileId, name, path)
+  + saveSubmission(requestId, fileId, notes)
+  + review_report_submission(submissionId, decision, notes)
+  - authenticateUser(email, password)
+  - saveRequest()
+  - save_report_review()
+  - queueNotification(event)
+}
+
+class "Storage Bucket" as Bucket {
+  - bucketName : String
+  + upload(path, file)
+}
+
+class "Gmail Integration" as Gmail {
+  - senderAddress : String
+  + sendGmailMessage(recipient, subject, body)
+}
+
+App -right-> Backend : calls
+Backend -down-> Bucket : stores files
+Backend -down-> Gmail : sends queued email
+Bucket -[hidden]right- Gmail
+
+@enduml
