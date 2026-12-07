@@ -1,0 +1,61 @@
+@startuml breadcrumbs-erd-simple
+title Breadcrumbs Report Management Data Model
+
+hide circle
+left to right direction
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam dpi 180
+
+entity "User Profile" as profiles {
+  * user_id <<PK>>
+  --
+  first_name
+  last_name
+}
+
+entity "Report Request" as requests {
+  * request_id <<PK>>
+  --
+  created_by <<FK>>
+  assigned_to <<FK>>
+  report_title
+  due_at
+}
+
+entity "Report Submission" as submissions {
+  * request_submission_id <<PK>>
+  --
+  request_id <<FK>>
+  file_id <<FK>>
+  submitted_at
+}
+
+entity "Report File" as files {
+  * file_id <<PK>>
+  --
+  name
+  file_path
+}
+
+entity "Submission Review" as reviews {
+  * submission_review_id <<PK>>
+  --
+  request_submission_id <<FK>>
+  reviewer_id <<FK>>
+  review_status
+  reviewer_notes
+}
+
+profiles |o--o{ requests
+profiles |o--o{ requests
+requests ||--o| submissions
+files |o--o{ submissions
+submissions ||--o{ reviews
+profiles |o--o{ reviews : Approve or Reject Report
+
+legend bottom
+  PK primary key   FK foreign key
+endlegend
+@enduml
